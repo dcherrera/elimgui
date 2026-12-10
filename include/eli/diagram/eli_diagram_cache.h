@@ -17,6 +17,8 @@
 #define ELI_DIAGRAM_ELI_DIAGRAM_CACHE_H
 
 #include "eli_diagram_flowchart_layout.h"
+#include "eli_diagram_gantt_parse.h"
+#include "eli_diagram_timeline.h"
 #include "eli_diagram_xychart.h"
 
 #include "../core/eli_context.h"
@@ -26,7 +28,9 @@
 typedef enum {
     ELI_DIAGRAM__KIND_NONE = 0,
     ELI_DIAGRAM__KIND_FLOWCHART,
-    ELI_DIAGRAM__KIND_XYCHART
+    ELI_DIAGRAM__KIND_XYCHART,
+    ELI_DIAGRAM__KIND_TIMELINE,
+    ELI_DIAGRAM__KIND_GANTT
 } eli_diagram__kind;
 
 /** One cached diagram. */
@@ -41,6 +45,8 @@ typedef struct eli_diagram__entry {
     eli_diagram__flow flow;
     eli_diagram__flow_layout layout;
     eli_diagram__xy xy;
+    eli_diagram__timeline timeline;
+    eli_diagram__gantt gantt;
     bool laid_out;
     const void *layout_font;          /* layout key: font and size   */
     float layout_size;
@@ -57,6 +63,8 @@ static inline void eli_diagram__entry_free(eli_diagram__entry *e)
     eli_diagram__flow_free(&e->flow);
     eli_diagram__layout_free(&e->layout);
     eli_diagram__xy_free(&e->xy);
+    eli_diagram__timeline_free(&e->timeline);
+    eli_diagram__gantt_free(&e->gantt);
     memset(e, 0, sizeof(*e));
 }
 
@@ -151,10 +159,22 @@ static inline void eli_diagram__parse(eli_diagram__entry *e)
         eli_diagram__xy_parse(&lx, &e->xy);
         return;
     }
+    if (eli_diagram__at_word(&lx, "timeline")) {
+        e->kind = ELI_DIAGRAM__KIND_TIMELINE;
+        lx.pos += 8;
+        eli_diagram__timeline_parse(&lx, &e->timeline);
+        return;
+    }
+    if (eli_diagram__at_word(&lx, "gantt")) {
+        e->kind = ELI_DIAGRAM__KIND_GANTT;
+        lx.pos += 5;
+        eli_diagram__gantt_parse(&lx, &e->gantt);
+        return;
+    }
     int off = 0, len = 0;
     eli_diagram__read_ident(&lx, &off, &len);
     eli_diagram__error(&lx, lx.pos - len,
-                       "unknown diagram type '%.*s' (supported: flowchart, xychart-beta)",
+                       "unknown diagram type '%.*s' (flowchart, xychart-beta, timeline, gantt)",
                        len > 24 ? 24 : len, e->text + off);
 }
 

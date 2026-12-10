@@ -95,7 +95,7 @@ need finer control; `eli_frame_begin`/`eli_frame_end` are the recommended compos
 | 34 | [Docking](docking.md) | Dock-node tree, drag-to-dock, edge splitting, tabbed docking, dock space |
 | 35 | [Native Backends](native-backends.md) | libc/state build modes, SDL3 platform + renderer backend, desktop example, DPI/fonts, static linking |
 | — | [Charts](charts.md) | Charts with axes, ticks, legend, hover: lines, bands, deltas, log axes, decimation; bars with error whiskers; box / strip; scatter; heatmap |
-| — | [Diagrams](diagrams.md) | Mermaid-style text diagrams in pure C: flowcharts (layered layout), xy charts, cache, inline errors |
+| — | [Diagrams](diagrams.md) | Mermaid-style text diagrams in pure C: flowcharts (layered layout), xy charts, timelines, gantt charts, cache, inline errors |
 | — | [Live Widgets](live-widgets.md) | Dot, spinner, progress, text drawn by compositor layers: no main-surface frames while they animate; macOS Core Animation backend, fallback |
 
 _Additional phase documents are added here as each phase lands._

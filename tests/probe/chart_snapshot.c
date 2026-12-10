@@ -220,6 +220,17 @@ static void diagrams(void)
                         "  x-axis [bl_b0, L1, L2, L3]\n  y-axis \"val_bpb\" 2.4 --> 3.0\n"
                         "  bar [2.65, 2.61, 2.58, 2.63]\n  line [2.66, 2.60, 2.62, 2.60]\n",
                 eli_make_vec2(440, 240));
+    eli_diagram("##tl", "timeline\n  title Assay rollout\n  section Build\n"
+                        "    12-03 : store : writer\n    12-05 : mirror\n  section Use\n"
+                        "    12-08 : Research view : charts\n         : picker\n    12-12 : diagrams\n",
+                eli_make_vec2(0, 0));
+    eli_diagram("##gantt", "gantt\n  title Charts plan\n  dateFormat YYYY-MM-DD\n"
+                           "  section Charts\n    Core + line :done, p1, 2026-12-10, 1d\n"
+                           "    Bars + box  :done, p2, after p1, 1d\n"
+                           "    Scatter + heat :active, p3, after p2, 2d\n"
+                           "  section Diagrams\n    Flowchart :crit, p4, after p3, 3d\n"
+                           "    XY chart :p5, after p4, 1d\n    Release :milestone, after p5, 0d\n",
+                eli_make_vec2(880, 0));
     eli_end();
 }
 

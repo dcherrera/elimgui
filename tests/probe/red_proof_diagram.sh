@@ -46,5 +46,17 @@ run "series length not checked" ${D}/eli_diagram_xychart.h \
     's/if \(s->count != n\) \{/if (0) {/' xychart
 run "horizontal ignored" ${D}/eli_diagram_xychart.h \
     's/    xy->horizontal = eli_diagram__at_word\(lx, "horizontal"\);/    xy->horizontal = false;/' xychart
+run "century years are leap" ${D}/eli_diagram_date.h \
+    's/return \(y % 4 == 0 && y % 100 != 0\) \|\| y % 400 == 0;/return y % 4 == 0;/' timeline
+run "weeks are five days" ${D}/eli_diagram_gantt_parse.h \
+    's/\*days = unit == .w. \? v \* 7 : v;/*days = unit == 119 ? v * 5 : v;/' timeline
+run "after takes the earliest end" ${D}/eli_diagram_gantt_parse.h \
+    's/if \(first \|\| dep->end > \*start\)/if (first || dep->end < *start)/' timeline
+run "cycles not reported" ${D}/eli_diagram_gantt_parse.h \
+    's/        if \(!t->resolved\) \{\n            lx->line = t->line;/        if (0) {\n            lx->line = t->line;/' timeline
+run "event lines join the first period" ${D}/eli_diagram_timeline.h \
+    's/eli_diagram__tl_events\(lx, t, t->periods\.count - 1\);\n        return;/eli_diagram__tl_events(lx, t, 0);\n        return;/' timeline
+run "gantt hover one row off" ${D}/eli_diagram_gantt_draw.h \
+    's/int row = \(int\)floorf\(\(p\.y - m->rows_y\) \/ m->row_h\);/int row = (int)floorf((p.y - m->rows_y) \/ m->row_h) + 1;/' timeline
 echo "red_proof_diagram: ${fails} mutation(s) stayed green"
 [[ ${fails} -eq 0 ]]

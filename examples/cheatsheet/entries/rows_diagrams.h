@@ -39,6 +39,28 @@
   "    eli_make_vec2(0, 220));",
   cheat_render_diagram_xychart },
 
+{ "Diagrams", "Timeline",
+  "eli_diagram(label, \"timeline\\n...\", size)",
+  "Periods as boxes on an axis with their events stacked below; sections are "
+  "coloured bands. A line starting with ':' adds events to the period above.",
+  "eli_diagram(\"##tl\",\n"
+  "    \"timeline\\n  section Build\\n\"\n"
+  "    \"    12-03 : store : writer\\n    12-05 : mirror\\n\",\n"
+  "    eli_make_vec2(0, 0));",
+  cheat_render_diagram_timeline },
+
+{ "Diagrams", "Gantt",
+  "eli_diagram(label, \"gantt\\n...\", size)",
+  "Tasks name : [done|active|crit|milestone,] [id,] [date | after id,] date | Nd | Nw. "
+  "Sections band the rows; the date axis picks day, week or month ticks. "
+  "Fills the width; hover a row for its dates.",
+  "eli_diagram(\"##gantt\",\n"
+  "    \"gantt\\n  section Charts\\n\"\n"
+  "    \"    Core :done, p1, 2026-12-10, 1d\\n\"\n"
+  "    \"    Heat :active, after p1, 2d\\n\",\n"
+  "    eli_make_vec2(0, 0));",
+  cheat_render_diagram_gantt },
+
 { "Diagrams", "Errors Inline",
   "int eli_diagram_errors(label, out, max)",
   "Text outside the subset never crashes: the widget draws an error box with the "

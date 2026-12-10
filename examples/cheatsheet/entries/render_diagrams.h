@@ -3,8 +3,8 @@
 /**
  * @file render_diagrams.h
  * @brief Live render functions for the cheatsheet's Diagrams category: a
- *        flowchart from mermaid-style text, an xy chart, and the inline error
- *        box bad text gets.
+ *        flowchart from mermaid-style text, an xy chart, a timeline, a gantt
+ *        chart, and the inline error box bad text gets.
  *
  * @status Cheatsheet content (diagrams). Not library API.
  * @issues None
@@ -45,6 +45,28 @@ static void cheat_render_diagram_xychart(void)
                 "  bar [2.65, 2.61, 2.58, 2.63]\n"
                 "  line [2.66, 2.60, 2.62, 2.60]\n",
                 eli_make_vec2(0.0f, 220.0f));
+}
+
+/** Periods with events, grouped in sections. */
+static void cheat_render_diagram_timeline(void)
+{
+    eli_diagram("##cheat_tl",
+                "timeline\n  title Assay rollout\n  section Build\n"
+                "    12-03 : store : writer\n    12-05 : mirror\n  section Use\n"
+                "    12-08 : Research view : charts\n          : picker\n",
+                eli_make_vec2(0.0f, 0.0f));
+}
+
+/** Tasks with tags, `after` chains, durations and a milestone. */
+static void cheat_render_diagram_gantt(void)
+{
+    eli_diagram("##cheat_gantt",
+                "gantt\n  title Charts plan\n  dateFormat YYYY-MM-DD\n"
+                "  section Charts\n    Core + line :done, p1, 2026-12-10, 1d\n"
+                "    Scatter + heat :active, p3, after p1, 2d\n"
+                "  section Diagrams\n    Flowchart :crit, p4, after p3, 3d\n"
+                "    Release :milestone, after p4, 0d\n",
+                eli_make_vec2(0.0f, 0.0f));
 }
 
 #endif /* CHEAT_RENDER_DIAGRAMS_H */
