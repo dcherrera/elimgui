@@ -45,9 +45,23 @@ run "grouped bars all in one slot" include/eli/chart/eli_chart_bar.h \
     's/s->slot = g_eli_chart\.slot_count\+\+;/s->slot = 0; g_eli_chart.slot_count++;/' chart_bars
 run "horizontal does not swap axes" include/eli/chart/eli_chart_category.h \
     's/return \(g_eli_chart\.flags & ELI_CHART_HORIZONTAL\) != 0;/return false;/' chart_bars
-run "bars not pinned at zero" include/eli/chart/eli_chart_frame.h \
+run "bars not pinned at zero" include/eli/chart/eli_chart_layout.h \
     's/return ELI_CHART_AXIS_INCLUDE_ZERO;/return ELI_CHART_AXIS_NONE;/' chart_bars
 run "category hover off by one" include/eli/chart/eli_chart_category.h \
     's/int cat = \(int\)floor\(lo \+ t \* \(hi - lo\) \+ 0\.5\);/int cat = (int)floor(lo + t * (hi - lo) + 1.5);/' chart_bars
+run "colour map ignores the fraction" include/eli/chart/eli_chart_palette.h \
+    's/int pos = \(int\)\(t \* /int pos = (int)(0.0f * /' chart_scatter_heatmap
+run "diverging range not centred" include/eli/chart/eli_chart_heatmap.h \
+    's/mn = s->center - d;/mn = s->center - 2.0 * d;/' chart_scatter_heatmap
+run "heatmap rows not top-down" include/eli/chart/eli_chart_layout.h \
+    's/c->y_flags = \(c->y_flags \| ELI_CHART_AXIS_INVERT\) & ~ELI_CHART_AXIS_LOG;/c->y_flags \&= ~ELI_CHART_AXIS_LOG;/' chart_scatter_heatmap
+run "big grids not merged" include/eli/chart/eli_chart_heatmap.h \
+    's/> ELI_CHART_HEATMAP_MAX_CELLS\) \{/> 1000000000) {/' chart_scatter_heatmap
+run "scatter cloud not thinned" include/eli/chart/eli_chart_scatter.h \
+    's/if \(bits != NULL && !eli_chart__claim_cell/if (0 \&\& !eli_chart__claim_cell/' chart_scatter_heatmap
+run "scatter hover reach unbounded" include/eli/chart/eli_chart_scatter.h \
+    's/float best_d2 = ELI_CHART_SCATTER_HOVER \* ELI_CHART_SCATTER_HOVER;/float best_d2 = FLT_MAX;/' chart_scatter_heatmap
+run "legend always top-right" include/eli/chart/eli_chart_frame.h \
+    's/        if \(counts\[k\] < counts\[best\]\)\n            best = k;\n//' chart_scatter_heatmap
 echo "red_proof_charts: ${fails} mutation(s) stayed green"
 [[ ${fails} -eq 0 ]]

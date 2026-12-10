@@ -15,7 +15,8 @@ cc -std=c11 -O1 -DELI_TEST_HOSTED -Iinclude -Ivendor tests/probe/chart_snapshot.
 "$out/chart_snapshot" "$out/charts_light.ppm" light
 "$out/chart_snapshot" "$out/charts_hover.ppm" dark 200 150
 "$out/chart_snapshot" "$out/charts_hover_bars.ppm" dark 150 800
-for f in charts_dark charts_light charts_hover charts_hover_bars; do
+"$out/chart_snapshot" "$out/charts_hover_heat.ppm" dark 700 1150
+for f in charts_dark charts_light charts_hover charts_hover_bars charts_hover_heat; do
     if command -v sips >/dev/null 2>&1; then
         sips -s format png "$out/$f.ppm" --out "$out/$f.png" >/dev/null
     fi

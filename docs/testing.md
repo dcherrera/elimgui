@@ -274,7 +274,9 @@ current suite/test counts (62 suites, 337 tests total as of Phase 32).
 
 | `test_chart_bars` | 12 | Goldens (grouped bars with errors, horizontal bars, box, strip); quartiles and whiskers vs hand values; heapsort vs a reference sort; bars pin the value axis at 0, categories span -0.5..n-0.5; horizontal swaps axes; hover reports category, errors, median/quartiles/n; unnamed categories use indices; 0 allocations at steady state |
 
-`tests/probe/red_proof_charts.sh` runs 17 source mutations against them (all go red).
+| `test_chart_scatter_heatmap` | 13 | Goldens (scatter, sized + labelled scatter, sequential heatmap, diverging heatmap with a NaN cell); colour-map stops and contrast text; diverging range symmetric; point hover within reach; cell hover; a 20k-point cloud thinned to one marker per cell; a 300x400 grid merged under the cell cap; block extreme value; legend takes the emptiest corner; 0 allocations at steady state |
+
+`tests/probe/red_proof_charts.sh` runs 24 source mutations against them (all go red).
 
 ### Live widgets
 

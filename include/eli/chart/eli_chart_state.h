@@ -23,6 +23,9 @@
 #include "../id/eli_storage.h"
 #include "../util/eli_mem.h"
 
+/** Inner padding of the chart frame, in pixels. */
+#define ELI_CHART_PAD 4.0f
+
 /** Reference lines (eli_chart_hline / eli_chart_vline) per chart. */
 #define ELI_CHART_MAX_REFS 16
 
@@ -32,7 +35,9 @@ typedef enum {
     ELI_CHART__BAND  = 1,  /* lo..hi quads, then the y line          */
     ELI_CHART__DELTA = 2,  /* polyline of y vs a reference           */
     ELI_CHART__BARS  = 3,  /* one bar per category, error whiskers   */
-    ELI_CHART__BOX   = 4   /* box (or strip) per category            */
+    ELI_CHART__BOX   = 4,  /* box (or strip) per category            */
+    ELI_CHART__SCATTER = 5, /* a marker per (x, y)                   */
+    ELI_CHART__HEATMAP = 6  /* a coloured cell per (row, column)     */
 } eli_chart__kind;
 
 /** One recorded series. Every pointer is the caller's, borrowed until end. */
@@ -43,6 +48,12 @@ typedef struct eli_chart__series {
     const double *ys;                   /* or getter                  */
     const double *lo, *hi;              /* band bounds / bar error bounds */
     const int *group_counts;            /* box: samples per category  */
+    const float *sizes;                 /* scatter: marker size per point (px), or NULL */
+    const char *const *point_labels;    /* scatter: text per point, or NULL */
+    int rows, cols;                     /* heatmap grid (values row-major in ys) */
+    const char *const *row_names, *const *col_names;
+    int map;                            /* heatmap: eli_chart_colormap */
+    double center;                      /* heatmap: diverging map centre */
     int slot;                           /* bars / boxes: position in the group */
     double (*getter)(void *data, int idx);
     void *getter_data;

@@ -61,7 +61,7 @@ include/eli/
 ├── widgets/         # every widget: text, buttons, sliders, inputs, color,
 │                    #   combo, trees, menus, popups, tooltips, tables, tabs, …
 ├── chart/           # charts: axes, ticks, legend, hover; lines, bands, deltas,
-│                    #   bars with error whiskers, box / strip
+│                    #   bars with error whiskers, box / strip, scatter, heatmap
 ├── interaction/     # disabling, clipping, focus
 ├── util/            # list clipper, viewport, settings, logging, memory
 ├── demo/            # demo + debug windows

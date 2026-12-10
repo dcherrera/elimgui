@@ -85,3 +85,21 @@
   "eli_chart_box(\"box\", seeds, counts, 4, NULL);      /* counts[i] seeds per arm */\n"
   "eli_chart_box(\"strip\", seeds, counts, 4, &strip);",
   cheat_render_chart_box },
+
+{ "Charts", "Scatter",
+  "void eli_chart_scatter(label, xs, ys, count, style)\n"
+  "void eli_chart_scatter_ex(label, xs, ys, sizes, point_labels, count, style)",
+  "A square marker per point, for trade-offs. _ex adds a size (px) and a text "
+  "label per point; labels that would overlap are skipped. Hover within 8 px.",
+  "eli_chart_scatter_ex(\"quants\", tok_s, bpb, sizes, names, 6, NULL);",
+  cheat_render_chart_scatter },
+
+{ "Charts", "Heatmap",
+  "void eli_chart_heatmap(label, values, rows, cols, row_names, col_names,\n"
+  "                       map, center)",
+  "A rows x cols grid (row 0 on top) coloured by ELI_CHART_MAP_SEQUENTIAL or "
+  "ELI_CHART_MAP_DIVERGING (symmetric around center), with a colour bar, the "
+  "value in roomy cells, and the cell under the pointer in the tooltip.",
+  "eli_chart_heatmap(\"ratio\", grid, 4, 5, batches, lrs,\n"
+  "                  ELI_CHART_MAP_DIVERGING, 1.0);",
+  cheat_render_chart_heatmap },

@@ -5,7 +5,7 @@
  * @brief Live render functions for the cheatsheet's Charts category: line
  *        chart with a baseline and target, min-max band, delta to a reference,
  *        log axis, bars with error whiskers, horizontal bars, box and strip
- *        plots. Data is literal (no <math.h>).
+ *        plots, scatter with labels, heatmaps. Data is literal (no <math.h>).
  *
  * @status Cheatsheet content (charts). Not library API.
  * @issues None
@@ -117,6 +117,36 @@ static void cheat_render_chart_box(void)
         eli_chart_set_categories(k_cheat_arms, 4);
         eli_chart_box("box", k_cheat_seeds, k_cheat_counts, 4, NULL);
         eli_chart_box("strip", k_cheat_seeds, k_cheat_counts, 4, &strip);
+        eli_chart_end();
+    }
+}
+
+/** Speed against quality per quant, marker size by model size, labelled. */
+static void cheat_render_chart_scatter(void)
+{
+    static const double s_tok[6] = { 12.0, 18.5, 21.0, 24.0, 9.5, 15.0 };
+    static const double s_bpb[6] = { 2.61, 2.66, 2.70, 2.78, 2.58, 2.63 };
+    static const float s_size[6] = { 8, 6, 6, 5, 12, 7 };
+    static const char *const s_name[6] = { "Q8", "Q6", "Q5", "Q4", "BF16", "Q8+mtp" };
+    if (eli_chart_begin("##cheat_scatter", eli_make_vec2(0.0f, 200.0f), ELI_CHART_NONE)) {
+        eli_chart_axes("tok/s", "val_bpb", ELI_CHART_AXIS_NONE, ELI_CHART_AXIS_NONE);
+        eli_chart_scatter_ex("quants", s_tok, s_bpb, s_size, s_name, 6, NULL);
+        eli_chart_end();
+    }
+}
+
+/** A learning-rate x batch sweep as ratios to the baseline, centred on 1.0. */
+static void cheat_render_chart_heatmap(void)
+{
+    static const char *const s_lr[5] = { "1e-3", "2e-3", "4e-3", "8e-3", "16e-3" };
+    static const char *const s_batch[4] = { "16", "32", "64", "128" };
+    static const double s_grid[20] = { 1.02, 0.99, 0.97, 0.98, 1.04,
+                                       1.00, 0.97, 0.95, 0.96, 1.03,
+                                       0.99, 0.96, 0.94, 0.95, 1.01,
+                                       1.01, 0.98, 0.96, 0.97, 1.06 };
+    if (eli_chart_begin("##cheat_heat", eli_make_vec2(0.0f, 200.0f), ELI_CHART_NONE)) {
+        eli_chart_axes("lr", "batch", ELI_CHART_AXIS_NONE, ELI_CHART_AXIS_NONE);
+        eli_chart_heatmap("ratio", s_grid, 4, 5, s_batch, s_lr, ELI_CHART_MAP_DIVERGING, 1.0);
         eli_chart_end();
     }
 }
