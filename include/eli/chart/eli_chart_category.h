@@ -19,6 +19,8 @@
 
 #include "eli_chart_state.h"
 
+#include "../font/eli_font.h"
+
 /** Share of a category's width the bar / box group fills. */
 #define ELI_CHART_GROUP_WIDTH 0.8f
 
@@ -134,14 +136,31 @@ static inline int eli_chart__category_at(eli_vec2 p)
     return (cat >= 0 && cat < eli_chart__category_count()) ? cat : -1;
 }
 
+/** Name i of an axis: names[i], or i when there are no names. */
+static inline const char *eli_chart__axis_name(const char *const *names, int name_count, int i,
+                                               char *buf, size_t size)
+{
+    if (names != NULL && i < name_count && names[i] != NULL)
+        return names[i];
+    snprintf(buf, size, "%d", i);
+    return buf;
+}
+
 /** Label of category i: its name, or its index when no names were set. */
 static inline const char *eli_chart__category_label(int i, char *buf, size_t size)
 {
-    const eli_chart__state *c = &g_eli_chart;
-    if (c->categories != NULL && i < c->category_count && c->categories[i] != NULL)
-        return c->categories[i];
-    snprintf(buf, size, "%d", i);
-    return buf;
+    return eli_chart__axis_name(g_eli_chart.categories, g_eli_chart.category_count, i, buf, size);
+}
+
+/** Widest of n axis names. */
+static inline float eli_chart__names_width(const char *const *names, int n)
+{
+    float w = 0.0f;
+    char buf[16];
+    for (int i = 0; i < n; i++)
+        w = eli_max_f(w, eli_calc_text_size(eli_chart__axis_name(names, n, i, buf, sizeof(buf)),
+                                            NULL).x);
+    return w;
 }
 
 #endif /* ELI_CHART_ELI_CHART_CATEGORY_H */

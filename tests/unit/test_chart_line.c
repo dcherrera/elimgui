@@ -134,10 +134,11 @@ ELI_TEST(golden_hidden_series_after_legend_click) {
     eli_context *ctx = render_scene(SCENE_LINES);
     eli_chart_info info;
     ELI_ASSERT_TRUE(eli_chart_get_info(&info));
-    /* Second legend row ("L3"): legend sits inside the plot's top-right corner. */
+    /* Second legend row ("L3"). */
     float row_h = eli_get_text_line_height() + 2.0f;
-    eli_vec2 p = eli_make_vec2(info.plot.x + info.plot.w - 20.0f,
-                               info.plot.y + ELI_CHART_PAD * 1.5f + row_h * 1.5f);
+    ELI_ASSERT_GT(info.legend.w, 0.0f);
+    eli_vec2 p = eli_make_vec2(info.legend.x + info.legend.w - 10.0f,
+                               info.legend.y + ELI_CHART_PAD * 0.5f + row_h * 1.5f);
     test_ui_click(ui_chart, p);
     eli_io_add_mouse_pos_event(-100.0f, -100.0f);
     test_ui_frame(ui_chart);

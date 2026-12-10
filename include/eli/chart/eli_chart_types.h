@@ -101,6 +101,7 @@ typedef struct eli_chart_ticks {
 typedef struct eli_chart_info {
     eli_rect frame;                   /* the whole item                       */
     eli_rect plot;                    /* the data area inside the axes        */
+    eli_rect legend;                  /* the legend box (zero size when none) */
     double x_min, x_max;              /* fitted or set x domain               */
     double y_min, y_max;              /* fitted or set y domain               */
     eli_chart_axis_flags x_flags, y_flags;
@@ -132,6 +133,7 @@ typedef struct eli_chart_hover {
     bool valid;                       /* false when the pointer is outside the plot */
     double x;                         /* x of the hovered sample (first series)     */
     int category;                     /* hovered category, -1 when none             */
+    int row, col;                     /* hovered heatmap cell, -1 when none         */
     int count;
     eli_chart_hover_item items[ELI_CHART_MAX_SERIES];
 } eli_chart_hover;

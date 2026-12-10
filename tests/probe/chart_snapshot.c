@@ -20,7 +20,7 @@
 #include <eli/elimgui.h>
 
 #define W 920
-#define H 1040
+#define H 1370
 
 static unsigned char g_fb[W * H * 3];
 static unsigned char *g_tex = NULL;
@@ -170,6 +170,27 @@ static void gallery(void)
         eli_chart_box("seeds", seeds, counts, 4, NULL);
         eli_chart_box("strip", seeds, counts, 4,
                       &(eli_chart_line_style){ ELI_CHART_SERIES_STRIP, 0, 0.0f });
+        eli_chart_end();
+    }
+    static const double tok_s[6] = { 12.0, 18.5, 21.0, 24.0, 9.5, 15.0 };
+    static const double quality[6] = { 2.61, 2.66, 2.70, 2.78, 2.58, 2.63 };
+    static const float sizes[6] = { 8, 6, 6, 5, 12, 7 };
+    static const char *const names[6] = { "Q8", "Q6", "Q5", "Q4", "BF16", "Q8+mtp" };
+    if (eli_chart_begin("##scatter", eli_make_vec2(440, 320), 0)) {
+        eli_chart_axes("tok/s", "val_bpb", 0, 0);
+        eli_chart_scatter_ex("quants", tok_s, quality, sizes, names, 6, NULL);
+        eli_chart_end();
+    }
+    eli_same_line(0, -1);
+    static const char *const lrs[5] = { "1e-3", "2e-3", "4e-3", "8e-3", "16e-3" };
+    static const char *const batches[4] = { "16", "32", "64", "128" };
+    static const double grid[20] = { 1.02, 0.99, 0.97, 0.98, 1.04,
+                                     1.00, 0.97, 0.95, 0.96, 1.03,
+                                     0.99, 0.96, 0.94, NAN, 1.01,
+                                     1.01, 0.98, 0.96, 0.97, 1.06 };
+    if (eli_chart_begin("##heat", eli_make_vec2(440, 320), 0)) {
+        eli_chart_axes("lr", "batch", 0, 0);
+        eli_chart_heatmap("ratio", grid, 4, 5, batches, lrs, ELI_CHART_MAP_DIVERGING, 1.0);
         eli_chart_end();
     }
     eli_end();
