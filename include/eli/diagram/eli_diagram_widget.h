@@ -79,6 +79,10 @@ static inline void eli_diagram__ensure_layout(eli_diagram__entry *e)
     if (e->errors.count > 0 || (e->laid_out && e->layout_font == font && e->layout_size == size))
         return;
     e->laid_out = false;
+    if (e->kind == ELI_DIAGRAM__KIND_XYCHART) {
+        e->laid_out = true;     /* the chart widget lays itself out each frame */
+        return;
+    }
     if (e->kind != ELI_DIAGRAM__KIND_FLOWCHART)
         return;
     if (!eli_diagram__flow_layout_run(e->text, &e->flow, &e->layout, size)) {
@@ -133,6 +137,8 @@ static inline bool eli_diagram_ex(const char *label, const char *text, int text_
     bool ok = e->errors.count == 0 && e->laid_out;
     if (!ok && (flags & ELI_DIAGRAM_NO_ERRORS_INLINE))
         return false;
+    if (ok && e->kind == ELI_DIAGRAM__KIND_XYCHART)
+        return eli_diagram__xy_draw(label, &e->xy, size);
 
     eli_window *win = ctx->current_window;
     eli_vec2 nat = ok ? eli_make_vec2(e->layout.width + 2.0f * ELI_DIAGRAM_MARGIN,

@@ -6,7 +6,7 @@
  *        parsed, laid out and drawn by elimgui (pure C, normal draw lists).
  *        See docs/diagrams.md for the supported subset.
  *
- * @status Diagram core and flowchart.
+ * @status Diagram core, flowchart, xy chart.
  * @issues None
  * @todo None
  */
@@ -18,6 +18,7 @@
 #include "eli_diagram_flowchart_parse.h"
 #include "eli_diagram_flowchart_layout.h"
 #include "eli_diagram_flowchart_draw.h"
+#include "eli_diagram_xychart.h"
 #include "eli_diagram_cache.h"
 #include "eli_diagram_widget.h"
 
