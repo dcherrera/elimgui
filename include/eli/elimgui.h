@@ -47,6 +47,7 @@ typedef struct eli_font_atlas eli_font_atlas;
 #include "window/eli_window.h"   /* Phase 7:  windows          */
 #include "layout/eli_layout.h"   /* Phase 8:  layout system    */
 #include "widgets/eli_widgets.h" /* Phases 9-24: widgets + item status */
+#include "chart/eli_chart.h"     /* charts: line, band, delta, ... */
 #include "interaction/eli_interaction.h" /* Phase 25: disabling/clipping/focus */
 #include "live/eli_live.h"         /* live widgets (compositor layers) */
 #include "util/eli_list_clipper.h"       /* Phase 26: list clipper     */

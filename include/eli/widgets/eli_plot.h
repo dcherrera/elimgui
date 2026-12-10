@@ -19,6 +19,7 @@
 
 #include "../core/eli_platform.h"
 #include "../util/eli_mem.h"
+#include "../chart/eli_chart_scale.h"
 
 #include <stdio.h>
 
@@ -68,55 +69,6 @@ static inline float eli_plot__array_getter(void *data, int idx)
     float v = 0.0f;
     memcpy(&v, p, sizeof(v));
     return v;
-}
-
-/**
- * Walk all values_count samples through the getter and write the data-driven
- * [min, max] to *out_min / *out_max. Falls back to [0, 1] when values_count
- * is zero so callers never see an uninitialised range.
- *
- * @param getter        Sample accessor.
- * @param data          User data passed to each getter call.
- * @param values_count  Number of samples.
- * @param values_offset Circular start index.
- * @param out_min       Receives the minimum sample value.
- * @param out_max       Receives the maximum sample value.
- *
- * Thread-safe: no  Reentrant: yes
- */
-static inline void eli_plot__compute_scale(float (*getter)(void *, int), void *data,
-                                           int values_count, int values_offset,
-                                           float *out_min, float *out_max)
-{
-    if (values_count <= 0) {
-        *out_min = 0.0f;
-        *out_max = 1.0f;
-        return;
-    }
-    float mn = FLT_MAX;
-    float mx = -FLT_MAX;
-    for (int i = 0; i < values_count; i++) {
-        float v = getter(data, (values_offset + i) % values_count);
-        if (v < mn) mn = v;
-        if (v > mx) mx = v;
-    }
-    *out_min = (mn == FLT_MAX) ? 0.0f : mn;
-    *out_max = (mx == -FLT_MAX) ? 1.0f : mx;
-}
-
-/**
- * Map a sample value to a screen-space y coordinate inside the inner frame
- * rect. scale_range must be > 0 (caller guarantees this).
- * y=inner_max.y corresponds to scale_min (bottom); y=inner_min.y to scale_max
- * (top), matching standard math-axis orientation.
- *
- * Thread-safe: no  Reentrant: yes
- */
-static inline float eli_plot__value_to_y(float v, float scale_min, float scale_range,
-                                         float inner_max_y, float inner_h)
-{
-    float norm = eli_clamp_f((v - scale_min) / scale_range, 0.0f, 1.0f);
-    return inner_max_y - norm * inner_h;
 }
 
 /* Persistent line-point scratch for plot lines, grown on demand (see below). */
@@ -190,7 +142,7 @@ static inline void eli_plot__emit_lines(eli_draw_list *dl,
     for (int i = 0; i < values_count; i++) {
         float v = getter(data, (values_offset + i) % values_count);
         pts[i].x = inner_min.x + (float)i * x_step;
-        pts[i].y = eli_plot__value_to_y(v, scale_min, scale_range, inner_max.y, inner_h);
+        pts[i].y = eli_chart_scale_value_to_y_f(v, scale_min, scale_range, inner_max.y, inner_h);
     }
 
     eli_draw_list_add_polyline(dl, pts, values_count, col_normal, ELI_DRAW_NONE, 1.0f);
@@ -238,7 +190,7 @@ static inline void eli_plot__emit_histogram(eli_draw_list *dl,
 
     for (int i = 0; i < values_count; i++) {
         float v = getter(data, (values_offset + i) % values_count);
-        float y_top = eli_plot__value_to_y(v, scale_min, scale_range, inner_max.y, inner_h);
+        float y_top = eli_chart_scale_value_to_y_f(v, scale_min, scale_range, inner_max.y, inner_h);
         float x0 = inner_min.x + (float)i * bar_w;
         float x1 = inner_min.x + (float)(i + 1) * bar_w - 1.0f;
 
@@ -350,7 +302,7 @@ static inline void eli_plot_ex(const char *label,
     if (values_count > 0 &&
         (scale_min == ELI_PLOT_SCALE_AUTO || scale_max == ELI_PLOT_SCALE_AUTO)) {
         float auto_min = 0.0f, auto_max = 1.0f;
-        eli_plot__compute_scale(getter, data, values_count, values_offset,
+        eli_chart_scale_find_range_f(getter, data, values_count, values_offset,
                                 &auto_min, &auto_max);
         if (scale_min == ELI_PLOT_SCALE_AUTO) scale_min = auto_min;
         if (scale_max == ELI_PLOT_SCALE_AUTO) scale_max = auto_max;
