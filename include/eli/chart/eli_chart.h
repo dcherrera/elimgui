@@ -6,7 +6,7 @@
  *        palette, the chart frame (begin / end, axes, legend, hover) and the
  *        chart kinds. See docs/charts.md.
  *
- * @status Chart core and line charts.
+ * @status Chart core, line charts, bars, boxes.
  * @issues None
  * @todo None
  */
@@ -19,6 +19,9 @@
 #include "eli_chart_palette.h"
 #include "eli_chart_state.h"
 #include "eli_chart_line.h"
+#include "eli_chart_category.h"
+#include "eli_chart_bar.h"
+#include "eli_chart_box.h"
 #include "eli_chart_frame.h"
 
 #endif /* ELI_CHART_ELI_CHART_H */

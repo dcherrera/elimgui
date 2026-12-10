@@ -17,6 +17,7 @@
 #ifndef ELI_CHART_ELI_CHART_FRAME_H
 #define ELI_CHART_ELI_CHART_FRAME_H
 
+#include "eli_chart_box.h"
 #include "eli_chart_line.h"
 
 #include "../widgets/eli_text_widgets.h"
@@ -67,6 +68,8 @@ static inline bool eli_chart_begin(const char *label, eli_vec2 size, eli_chart_f
     c->x_flags = c->y_flags = ELI_CHART_AXIS_NONE;
     c->x_set = c->y_set = false;
     c->series_count = c->dropped = c->palette_next = c->ref_count = 0;
+    c->categories = NULL;
+    c->category_count = c->slot_count = 0;
     c->hovered = false;
     c->pressed = eli_button_behavior(bb, id, &c->hovered, NULL, 0);
     c->mouse = eli_get_mouse_pos();
@@ -121,22 +124,6 @@ static inline void eli_chart_set_y_domain(double lo, double hi)
  * Domain fitting
  * --------------------------------------------------------------------------- */
 
-/** Running min/max of one axis. */
-typedef struct eli_chart__extent {
-    double lo, hi;
-    bool any;
-} eli_chart__extent;
-
-/** Widen an extent by v when v is finite (and positive on a log axis). */
-static inline void eli_chart__extent_add(eli_chart__extent *e, double v, bool log_axis)
-{
-    if (!isfinite(v) || (log_axis && !(v > 0.0)))
-        return;
-    if (!e->any || v < e->lo) e->lo = v;
-    if (!e->any || v > e->hi) e->hi = v;
-    e->any = true;
-}
-
 /** Measure every visible series and reference line. */
 static inline void eli_chart__measure(eli_chart__extent *ex, eli_chart__extent *ey)
 {
@@ -147,6 +134,11 @@ static inline void eli_chart__measure(eli_chart__extent *ex, eli_chart__extent *
         const eli_chart__series *s = &c->series[k];
         if (s->hidden)
             continue;
+        if (eli_chart__is_category_kind(s->kind)) {
+            bool h = eli_chart__horizontal();
+            eli_chart__measure_category_series(s, h ? ex : ey, h ? xlog : ylog);
+            continue;
+        }
         for (int i = 0; i < s->count; i++) {
             double y = eli_chart__sample_y(s, i);
             bool band_ok = s->kind == ELI_CHART__BAND && isfinite(s->lo[i]) && isfinite(s->hi[i]);
@@ -167,8 +159,8 @@ static inline void eli_chart__measure(eli_chart__extent *ex, eli_chart__extent *
 
 /**
  * Resolve one axis' domain and ticks from its extent, flags and plot length. A
- * padded axis (y) widens to whole ticks; an unpadded one (x) keeps the data
- * range exactly unless it is degenerate or must include zero.
+ * padded axis (values) gets a 5% margin; an unpadded one (x of a line chart)
+ * keeps the data range exactly unless it is degenerate or must include zero.
  */
 static inline void eli_chart__fit_axis(const eli_chart__extent *e, bool set, double set_lo,
                                        double set_hi, eli_chart_axis_flags flags, int target,
@@ -188,7 +180,7 @@ static inline void eli_chart__fit_axis(const eli_chart__extent *e, bool set, dou
         *out_lo = lo;
         *out_hi = hi;
     } else {
-        eli_chart_scale_fit_linear(lo, hi, target, zero, out_lo, out_hi);
+        eli_chart_scale_fit_linear(lo, hi, zero, out_lo, out_hi);
     }
     if (log_axis && !(*out_lo > 0.0))
         eli_chart_scale_fit_log(1.0, 10.0, out_lo, out_hi);
@@ -199,6 +191,21 @@ static inline void eli_chart__fit_axis(const eli_chart__extent *e, bool set, dou
         eli_chart_scale_ticks_log(*out_lo, *out_hi, target, ticks);
     else
         eli_chart_scale_ticks_linear(*out_lo, *out_hi, target, ticks);
+}
+
+/**
+ * ELI_CHART_AXIS_INCLUDE_ZERO when the axis is the value axis of visible bars
+ * (bars start at 0, so 0 is pinned to the edge), else 0.
+ */
+static inline eli_chart_axis_flags eli_chart__bar_zero(bool x_axis)
+{
+    const eli_chart__state *c = &g_eli_chart;
+    if (x_axis != eli_chart__horizontal())
+        return ELI_CHART_AXIS_NONE;
+    for (int k = 0; k < c->series_count; k++)
+        if (c->series[k].kind == ELI_CHART__BARS && !c->series[k].hidden)
+            return ELI_CHART_AXIS_INCLUDE_ZERO;
+    return ELI_CHART_AXIS_NONE;
 }
 
 /** Tick count wanted for an axis of the given pixel length. */
@@ -232,10 +239,46 @@ static inline eli_vec2 eli_chart__legend_size(void)
     return eli_make_vec2(w + 8.0f + 3.0f * ELI_CHART_PAD, (float)rows * row_h + ELI_CHART_PAD);
 }
 
-/** Widest y tick label. */
+/**
+ * Make the category axis (x, or y when horizontal) span [-0.5, count - 0.5]
+ * with no numeric ticks; its labels are the category names. No-op without bar
+ * or box series.
+ */
+static inline void eli_chart__category_axis(void)
+{
+    eli_chart__state *c = &g_eli_chart;
+    int n = eli_chart__category_count();
+    if (n <= 0)
+        return;
+    bool h = eli_chart__horizontal();
+    double *lo = h ? &c->info.y_min : &c->info.x_min, *hi = h ? &c->info.y_max : &c->info.x_max;
+    *lo = -0.5;
+    *hi = (double)n - 0.5;
+    (h ? &c->info.y_ticks : &c->info.x_ticks)->count = 0;
+    if (h)
+        c->y_flags &= ~ELI_CHART_AXIS_LOG;
+    else
+        c->x_flags &= ~ELI_CHART_AXIS_LOG;
+}
+
+/** Widest category label (0 without categories). */
+static inline float eli_chart__category_label_width(void)
+{
+    float w = 0.0f;
+    char buf[16];
+    int n = eli_chart__category_count();
+    for (int i = 0; i < n; i++)
+        w = eli_max_f(w, eli_calc_text_size(eli_chart__category_label(i, buf, sizeof(buf)),
+                                            NULL).x);
+    return w;
+}
+
+/** Widest y tick label (category names when categories run along y). */
 static inline float eli_chart__y_label_width(void)
 {
     const eli_chart__state *c = &g_eli_chart;
+    if (eli_chart__horizontal() && eli_chart__category_count() > 0)
+        return eli_chart__category_label_width();
     float w = 0.0f;
     char buf[32];
     for (int i = 0; i < c->info.y_ticks.count; i++) {
@@ -286,9 +329,11 @@ static inline void eli_chart__layout(void)
     float top = ELI_CHART_PAD + text_h * 0.5f + (has_y ? text_h + 2.0f : 0.0f);
     float bottom = ELI_CHART_PAD + text_h + 4.0f + (has_x ? text_h + 2.0f : 0.0f);
     float plot_h = eli_max_f(c->frame.h - top - bottom, 1.0f);
-    eli_chart__fit_axis(&ey, c->y_set, c->y_lo, c->y_hi, c->y_flags,
+    eli_chart__fit_axis(&ey, c->y_set, c->y_lo, c->y_hi, c->y_flags | eli_chart__bar_zero(false),
                         eli_chart__tick_target(plot_h, 40.0f), true, &c->info.y_min,
                         &c->info.y_max, &c->info.y_ticks);
+    if (eli_chart__horizontal())
+        eli_chart__category_axis();
 
     float left = ELI_CHART_PAD + eli_chart__y_label_width() + 6.0f;
     eli_vec2 legend = eli_chart__legend_size();
@@ -297,9 +342,12 @@ static inline void eli_chart__layout(void)
         right = ELI_CHART_PAD + legend.x + ELI_CHART_PAD;
     for (int pass = 0; pass < 2; pass++) {
         float plot_w = eli_max_f(c->frame.w - left - right, 1.0f);
-        eli_chart__fit_axis(&ex, c->x_set, c->x_lo, c->x_hi, c->x_flags,
-                            eli_chart__tick_target(plot_w, 80.0f), false, &c->info.x_min,
+        bool x_is_values = eli_chart__horizontal() && eli_chart__category_count() > 0;
+        eli_chart__fit_axis(&ex, c->x_set, c->x_lo, c->x_hi, c->x_flags | eli_chart__bar_zero(true),
+                            eli_chart__tick_target(plot_w, 80.0f), x_is_values, &c->info.x_min,
                             &c->info.x_max, &c->info.x_ticks);
+        if (!eli_chart__horizontal())
+            eli_chart__category_axis();
         float spill = eli_chart__x_label_spill(plot_w) + ELI_CHART_PAD;
         if (spill <= right)
             break;
@@ -345,6 +393,29 @@ static inline void eli_chart__draw_axis(eli_draw_list *dl, bool vertical)
     }
 }
 
+/** Category names along the category axis, thinned so they do not overlap. */
+static inline void eli_chart__draw_category_labels(eli_draw_list *dl)
+{
+    const eli_chart__state *c = &g_eli_chart;
+    int n = eli_chart__category_count();
+    if (n <= 0)
+        return;
+    bool h = eli_chart__horizontal();
+    float slot = fabsf(eli_chart__cat_px(1.0) - eli_chart__cat_px(0.0));
+    float need = h ? eli_get_text_line_height() + 2.0f : eli_chart__category_label_width() + 8.0f;
+    int stride = slot > 0.0f ? (int)ceilf(need / slot) : 1;
+    eli_col32 text = eli_get_color_u32(ELI_COL_TEXT_DISABLED, 1.0f);
+    char buf[16];
+    for (int i = 0; i < n; i += (stride < 1 ? 1 : stride)) {
+        const char *label = eli_chart__category_label(i, buf, sizeof(buf));
+        eli_vec2 ts = eli_calc_text_size(label, NULL);
+        float p = eli_chart__cat_px((double)i);
+        eli_vec2 at = h ? eli_make_vec2(c->plot.x - 6.0f - ts.x, p - ts.y * 0.5f)
+                        : eli_make_vec2(p - ts.x * 0.5f, c->plot.y + c->plot.h + 3.0f);
+        eli_draw_list_add_text(dl, eli_make_vec2(floorf(at.x), floorf(at.y)), text, label, NULL);
+    }
+}
+
 /** Plot background, border, grid, tick labels and axis captions. */
 static inline void eli_chart__draw_frame(eli_draw_list *dl)
 {
@@ -356,6 +427,7 @@ static inline void eli_chart__draw_frame(eli_draw_list *dl)
                                       0.0f, ELI_DRAW_ROUND_CORNERS_NONE);
     eli_chart__draw_axis(dl, true);
     eli_chart__draw_axis(dl, false);
+    eli_chart__draw_category_labels(dl);
     eli_draw_list_add_rect(dl, pmin, pmax, eli_get_color_u32(ELI_COL_BORDER, 1.0f), 0.0f,
                            ELI_DRAW_ROUND_CORNERS_NONE, 1.0f);
     eli_col32 text = eli_get_color_u32(ELI_COL_TEXT, 1.0f);
@@ -387,8 +459,14 @@ static inline void eli_chart__draw_series(eli_draw_list *dl)
         c->info.hidden[k] = s->hidden;
         if (s->hidden)
             continue;
-        c->info.drawn_points[k] = (s->kind == ELI_CHART__BAND) ? eli_chart__emit_band(dl, s)
-                                                                : eli_chart__emit_line(dl, s);
+        if (s->kind == ELI_CHART__BARS)
+            c->info.drawn_points[k] = eli_chart__emit_bars(dl, s);
+        else if (s->kind == ELI_CHART__BOX)
+            c->info.drawn_points[k] = eli_chart__emit_box(dl, s, k);
+        else if (s->kind == ELI_CHART__BAND)
+            c->info.drawn_points[k] = eli_chart__emit_band(dl, s);
+        else
+            c->info.drawn_points[k] = eli_chart__emit_line(dl, s);
     }
     eli_chart__emit_refs(dl);
     eli_draw_list_pop_clip_rect(dl);
@@ -437,31 +515,57 @@ static inline void eli_chart__draw_legend(eli_draw_list *dl)
     }
 }
 
-/** Fill the hover readout from the pointer (inside the plot, chart item hovered). */
+/** Fill a hover item for a line-like series: the sample nearest the pointer's x. */
+static inline bool eli_chart__hover_line(const eli_chart__series *s, float mouse_x,
+                                         eli_chart_hover_item *it)
+{
+    int i = eli_chart__nearest_index(s, mouse_x);
+    if (i < 0)
+        return false;
+    it->index = i;
+    it->x = eli_chart__sample_x(s, i);
+    it->y = eli_chart__sample_y(s, i);
+    it->has_band = s->kind == ELI_CHART__BAND;
+    it->lo = it->has_band ? s->lo[i] : NAN;
+    it->hi = it->has_band ? s->hi[i] : NAN;
+    return true;
+}
+
+/**
+ * Fill the hover readout from the pointer (inside the plot, chart item hovered):
+ * bars and boxes report the category under the pointer, lines the sample
+ * nearest its x.
+ */
 static inline void eli_chart__update_hover(void)
 {
     eli_chart__state *c = &g_eli_chart;
     eli_chart_hover *h = &c->hover;
     h->valid = false;
     h->count = 0;
+    h->category = -1;
     bool inside = c->mouse.x >= c->plot.x && c->mouse.x < c->plot.x + c->plot.w &&
                   c->mouse.y >= c->plot.y && c->mouse.y < c->plot.y + c->plot.h;
     if (!c->hovered || !inside)
         return;
+    if (eli_chart__category_count() > 0)
+        h->category = eli_chart__category_at(c->mouse);
     for (int k = 0; k < c->series_count; k++) {
         const eli_chart__series *s = &c->series[k];
-        int i = s->hidden ? -1 : eli_chart__nearest_index(s, c->mouse.x);
-        if (i < 0)
+        if (s->hidden)
             continue;
-        eli_chart_hover_item *it = &h->items[h->count++];
+        eli_chart_hover_item *it = &h->items[h->count];
+        memset(it, 0, sizeof(*it));
         it->series = k;
         it->label = s->label;
-        it->index = i;
-        it->x = eli_chart__sample_x(s, i);
-        it->y = eli_chart__sample_y(s, i);
-        it->has_band = s->kind == ELI_CHART__BAND;
-        it->lo = it->has_band ? s->lo[i] : NAN;
-        it->hi = it->has_band ? s->hi[i] : NAN;
+        bool ok;
+        if (s->kind == ELI_CHART__BARS)
+            ok = h->category >= 0 && eli_chart__hover_bars(s, h->category, it);
+        else if (s->kind == ELI_CHART__BOX)
+            ok = h->category >= 0 && eli_chart__hover_box(s, h->category, it);
+        else
+            ok = eli_chart__hover_line(s, c->mouse.x, it);
+        if (ok)
+            h->count++;
     }
     if (h->count > 0) {
         h->valid = true;
@@ -469,13 +573,19 @@ static inline void eli_chart__update_hover(void)
     }
 }
 
-/** Crosshair and point marks for the hover, then the tooltip window. */
-static inline void eli_chart__draw_hover(eli_draw_list *dl)
+/** Shade the hovered category, or draw the crosshair and a mark per line series. */
+static inline void eli_chart__draw_hover_marks(eli_draw_list *dl)
 {
     const eli_chart__state *c = &g_eli_chart;
     const eli_chart_hover *h = &c->hover;
-    if (!h->valid)
+    if (h->category >= 0) {
+        float c0 = eli_chart__cat_px((double)h->category - 0.5);
+        float c1 = eli_chart__cat_px((double)h->category + 0.5);
+        float v0 = eli_chart__horizontal() ? c->plot.x : c->plot.y + c->plot.h;
+        float v1 = eli_chart__horizontal() ? c->plot.x + c->plot.w : c->plot.y;
+        eli_chart__fill_span(dl, c0, c1, v0, v1, eli_get_color_u32(ELI_COL_TEXT, 0.08f));
         return;
+    }
     float px = floorf(eli_chart__x_px(h->x)) + 0.5f;
     eli_draw_list_add_line(dl, eli_make_vec2(px, c->plot.y),
                            eli_make_vec2(px, c->plot.y + c->plot.h),
@@ -490,21 +600,43 @@ static inline void eli_chart__draw_hover(eli_draw_list *dl)
                                       c->series[it->series].color, 0.0f,
                                       ELI_DRAW_ROUND_CORNERS_NONE);
     }
-    if (c->flags & ELI_CHART_NO_TOOLTIP)
-        return;
+}
+
+/** The tooltip: x (or the category), then one coloured line per series. */
+static inline void eli_chart__draw_tooltip(void)
+{
+    const eli_chart__state *c = &g_eli_chart;
+    const eli_chart_hover *h = &c->hover;
+    char buf[16];
     eli_begin_tooltip();
-    eli_text("x %.6g", h->x);
+    if (h->category >= 0)
+        eli_text("%s", eli_chart__category_label(h->category, buf, sizeof(buf)));
+    else
+        eli_text("x %.6g", h->x);
     for (int k = 0; k < h->count; k++) {
         const eli_chart_hover_item *it = &h->items[k];
         eli_vec4 col = eli_color_convert_u32_to_float4(c->series[it->series].color);
         int len = (int)(eli_find_rendered_text_end(it->label, NULL) - it->label);
-        if (it->has_band)
+        if (c->series[it->series].kind == ELI_CHART__BOX)
+            eli_text_colored(col, "%.*s %.6g [%.6g, %.6g] n=%d", len, it->label, it->y, it->lo,
+                             it->hi, it->n);
+        else if (it->has_band)
             eli_text_colored(col, "%.*s %.6g [%.6g, %.6g]", len, it->label, it->y, it->lo,
                              it->hi);
         else
             eli_text_colored(col, "%.*s %.6g", len, it->label, it->y);
     }
     eli_end_tooltip();
+}
+
+/** Hover marks, then the tooltip window unless ELI_CHART_NO_TOOLTIP. */
+static inline void eli_chart__draw_hover(eli_draw_list *dl)
+{
+    if (!g_eli_chart.hover.valid)
+        return;
+    eli_chart__draw_hover_marks(dl);
+    if (!(g_eli_chart.flags & ELI_CHART_NO_TOOLTIP))
+        eli_chart__draw_tooltip();
 }
 
 /* ---------------------------------------------------------------------------

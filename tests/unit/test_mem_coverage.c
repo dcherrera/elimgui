@@ -231,7 +231,9 @@ static void ui_chart(void)
         ys[i] = (double)(i % 17);
     eli_begin("Chart", NULL, 0);
     if (eli_chart_begin("##chart", eli_make_vec2(300.0f, 200.0f), 0)) {
+        static const int counts[3] = { 1000, 1000, 1000 };
         eli_chart_line("a", NULL, ys, 3000, NULL);
+        eli_chart_box("b", ys, counts, 3, NULL);
         eli_chart_end();
     }
     /* The legend toggle's fallback storage (a click flips it in real use). */

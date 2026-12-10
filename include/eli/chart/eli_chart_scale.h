@@ -142,12 +142,14 @@ static inline double eli_chart_scale_nice_step(double range, int target, int *ou
 }
 
 /**
- * Widen [lo, hi] to whole nice steps (and to 0 when include_zero). A degenerate
- * domain widens by +/-0.5 first.
+ * Widen [lo, hi] by a 5% margin on each side so data never touches the plot
+ * edge; ticks then fall inside. With include_zero the domain reaches 0 and a
+ * side at 0 gets no margin (bars start on the edge). A degenerate domain
+ * widens by +/-0.5 first.
  *
  * Thread-safe: yes  Reentrant: yes
  */
-static inline void eli_chart_scale_fit_linear(double lo, double hi, int target, bool include_zero,
+static inline void eli_chart_scale_fit_linear(double lo, double hi, bool include_zero,
                                               double *out_lo, double *out_hi)
 {
     if (include_zero) {
@@ -158,10 +160,9 @@ static inline void eli_chart_scale_fit_linear(double lo, double hi, int target, 
         lo -= 0.5;
         hi += 0.5;
     }
-    int e = 0;
-    double step = eli_chart_scale_nice_step(hi - lo, target, &e);
-    *out_lo = floor(lo / step) * step;
-    *out_hi = ceil(hi / step) * step;
+    double margin = (hi - lo) * 0.05;
+    *out_lo = (include_zero && lo == 0.0) ? lo : lo - margin;
+    *out_hi = (include_zero && hi == 0.0) ? hi : hi + margin;
 }
 
 /**

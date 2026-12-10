@@ -4,8 +4,9 @@
 
 Charts with axes, nice ticks, a legend and a hover tooltip, for data that needs
 more than `eli_plot_lines` (see [Plotting](plotting.md), which stays the Dear
-ImGui sparkline API). This document covers the chart core and line charts: plain
-lines, min-max bands, deltas to a reference, reference lines, and log axes.
+ImGui sparkline API). This document covers the chart core, line charts (plain
+lines, min-max bands, deltas to a reference, reference lines, log axes), bar
+charts with error whiskers, and box / strip plots.
 
 ---
 
@@ -55,6 +56,9 @@ text lines. Inside the item, the plot rect leaves room for the y tick labels
 | `void eli_chart_line_band(label, xs, mean, lo, hi, count, style)` | lo..hi band, then the mean line (`mean` may be NULL). |
 | `void eli_chart_line_delta(label, xs, ys, count, ref_xs, ref_ys, ref_count, mode, style)` | `y - ref(x)` or `y / ref(x)`. |
 | `void eli_chart_hline(y, label)` / `eli_chart_vline(x, label)` | Dashed reference line, optional label. |
+| `void eli_chart_set_categories(names, count)` | Name the bar / box categories. |
+| `void eli_chart_bars(label, values, err_lo, err_hi, count, style)` | One bar per category, optional error whisker. |
+| `void eli_chart_box(label, samples, counts, groups, style)` | Box (or strip) per category. |
 | `bool eli_chart_get_info(eli_chart_info *out)` | Plot rect, domains, ticks, points drawn per series, hidden bits. |
 | `bool eli_chart_get_hover(eli_chart_hover *out)` | Per series, the sample nearest the pointer's x. |
 
@@ -70,6 +74,7 @@ the series' legend toggle.
 | `ELI_CHART_NO_GRID` | No grid lines. |
 | `ELI_CHART_NO_FRAME` | No plot background. |
 | `ELI_CHART_LEGEND_OUTSIDE` | Legend right of the plot instead of inside its top-right corner. |
+| `ELI_CHART_HORIZONTAL` | Bars and boxes: categories on the y axis, values along x. |
 
 | `eli_chart_axis_flags` | |
 |---|---|
@@ -85,6 +90,7 @@ the series' legend toggle.
 | `ELI_CHART_SERIES_DASHED` | Dashed stroke. |
 | `ELI_CHART_SERIES_MARKERS` | A 4 px square on every drawn point. |
 | `ELI_CHART_SERIES_NO_LEGEND` | Not listed in the legend. |
+| `ELI_CHART_SERIES_STRIP` | `eli_chart_box`: every sample as a point instead of a box. |
 
 `eli_chart_line_style` is `{ flags, color, thickness }`; pass NULL, or 0 for
 `color` / `thickness`, for the defaults (palette colour in series order, 1.5 px).
@@ -93,9 +99,12 @@ the series' legend toggle.
 
 ## Scales and ticks
 
-- **Fitting.** y widens to whole "nice" ticks (1, 2, 5 × 10^k, about one per 40
-  px). x keeps the data range exactly (about one tick per 80 px), unless it is a
-  single value or `INCLUDE_ZERO` is set. A degenerate range widens by ±0.5.
+- **Fitting.** The value axis (y, or x in a horizontal chart) is the data range
+  plus a 5% margin on each side, so data never touches the edge; with
+  `INCLUDE_ZERO`, or for bars, it reaches 0 and that side gets no margin. x of a
+  line chart keeps the data range exactly. A degenerate range widens by ±0.5.
+  Ticks are the "nice" values (1, 2, 5 × 10^k) inside the domain, about one per
+  40 px on y and 80 px on x.
 - **Log.** The domain is the data range padded by 2% of its log span. Under one
   decade the ticks are linear nice values; up to two decades 1, 2 and 5 × 10^k;
   beyond, whole decades thinned to about the target count. Minor grid lines at
@@ -114,6 +123,27 @@ the series' legend toggle.
 - Reference lines are dashed in `ELI_COL_TEXT_DISABLED` and count toward the
   fitted domain. At most `ELI_CHART_MAX_REFS` (16) per chart.
 
+## Bars and boxes
+
+- **Categories.** Category *i* sits at axis position *i*; the category axis spans
+  [-0.5, count - 0.5] and is labelled with the names (thinned when they would
+  overlap) instead of numeric ticks. Without `eli_chart_set_categories` the count
+  is the longest bar / box series and the labels are 0, 1, 2, ... At most
+  `ELI_CHART_MAX_CATEGORIES` (256).
+- **Groups.** Bar and box series share each category side by side, in record
+  order, inside 80% of its width.
+- **Bars.** Filled in the series colour from 0 (linear) or the axis bottom (log).
+  `err_lo` / `err_hi` (both or neither) are absolute bounds drawn as a whisker
+  with caps in `ELI_COL_TEXT`. Non-finite values draw nothing.
+- **Boxes.** `samples` holds each category's samples back to back (`counts[i]`
+  for category *i*); non-finite samples are ignored. The box spans Q1..Q3 (fill
+  at `ELI_CHART_FILL_ALPHA`, outline in the series colour), the median is a 2 px
+  line, whiskers reach the most extreme samples within 1.5 IQR, and the rest are
+  points. Quartiles are type 7 (linear between order statistics, as R and NumPy
+  default), computed on a heapsorted copy in the value scratch each frame.
+- **Strip** (`ELI_CHART_SERIES_STRIP`). Every sample is a 3 px point, spread
+  across the slot by a hash of (series, index), so the spread never changes.
+
 ## Legend, hover, tooltip
 
 - The legend lists every series not flagged `NO_LEGEND`. Clicking a row hides or
@@ -121,10 +151,13 @@ the series' legend toggle.
   storage (`eli_set_state_storage`) or, when the app set none, in a chart
   fallback storage. Nothing is saved to disk. Hidden series are left out of the
   fitted domain and the hover.
-- With the pointer over the plot, each visible series reports the sample whose x
-  is nearest the pointer. The chart draws a crosshair and a mark per series and,
-  unless `NO_TOOLTIP`, a tooltip window: `x`, then `label value` (and `[lo, hi]`
-  for a band) in the series colour. `eli_chart_get_hover` returns the same data.
+- With the pointer over the plot, each visible line series reports the sample
+  whose x is nearest the pointer (crosshair and a mark per series); bars and boxes
+  report the category under the pointer (`hover.category`; the category is
+  shaded). Unless `NO_TOOLTIP`, a tooltip window shows `x` or the category name,
+  then one line per series in its colour: `label value`, `[lo, hi]` for a band or
+  error bounds, `median [q1, q3] n=N` for a box. `eli_chart_get_hover` returns the
+  same data.
 - The chart is one item (`eli_button_behavior`), so clicking it does not move the
   window.
 
@@ -152,23 +185,26 @@ the series' legend toggle.
 
 ## Memory
 
-Series descriptors live in a fixed pool (no heap). One point scratch buffer
-grows through `eli_mem_realloc` to the largest series drawn and is reused every
-frame; it and the fallback legend storage are freed by `eli_chart_shutdown()`
-from the widget shutdown hook. Steady-state frames allocate nothing.
+Series descriptors live in a fixed pool (no heap). A point scratch buffer and a
+value scratch buffer (box statistics) grow through `eli_mem_realloc` to the
+largest series drawn and are reused every frame; they and the fallback legend
+storage are freed by `eli_chart_shutdown()` from the widget shutdown hook.
+Steady-state frames allocate nothing.
 
 ## Geometry
 
 Non-AA and deterministic, like every elimgui primitive: plot background (4 vtx),
 one line per grid tick, glyph quads per label, one polyline per finite run
 (2 vertices per point), one quad per band step, a dashed path per reference line,
-a rect per legend swatch.
+a rect per legend swatch, a rect per bar plus three lines per error whisker, and
+per box a fill, an outline, the median line, two whiskers and a rect per outlier.
 
 ## Tests
 
-`tests/unit/test_chart_line.c`: golden draw-list traces in `tests/goldens/chart_line/`
-(see [Testing](testing.md#golden-traces)), tick and domain values, decimation
-bounds, legend toggle, hover, limits, determinism, and zero allocations over 100
-steady frames per scene. `tests/probe/red_proof_charts.sh` applies ten mutations
-that must each turn the suite red. `tests/probe/chart_snapshot.sh` renders a
+`tests/unit/test_chart_line.c` and `test_chart_bars.c`: golden draw-list traces in
+`tests/goldens/chart_line/` and `chart_bars/` (see [Testing](testing.md#golden-traces)),
+tick and domain values, decimation bounds, quartiles against hand values, legend
+toggle, hover (samples and categories), limits, determinism, and zero allocations
+over 100 steady frames per scene. `tests/probe/red_proof_charts.sh` applies 17
+mutations that must each turn the suites red. `tests/probe/chart_snapshot.sh` renders a
 gallery to PNG (software rasteriser, no window) for looking at the output.

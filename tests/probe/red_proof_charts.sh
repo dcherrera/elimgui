@@ -35,5 +35,19 @@ run "hover never finds a sample" include/eli/chart/eli_chart_line.h \
     's/if \(d < best_d\) \{/if (d > best_d) {/' chart_line
 run "scratch reallocated every frame" include/eli/chart/eli_chart_state.h \
     's/if \(n > g_eli_chart_pts_cap\) \{/if (n > 0) {/' chart_line
+run "quartiles not interpolated" include/eli/chart/eli_chart_box.h \
+    's/return v\[lo\] \+ \(h - \(double\)lo\) \* \(v\[lo \+ 1\] - v\[lo\]\);/return v[lo];/' chart_bars
+run "whiskers reach every sample" include/eli/chart/eli_chart_box.h \
+    's/double reach = 1\.5 \* /double reach = 100.0 * /' chart_bars
+run "heapsort sift stops early" include/eli/chart/eli_chart_box.h \
+    's/if \(!\(v\[child\] > v\[root\]\)\)\n                break;/if (child > 0) break;/' chart_bars
+run "grouped bars all in one slot" include/eli/chart/eli_chart_bar.h \
+    's/s->slot = g_eli_chart\.slot_count\+\+;/s->slot = 0; g_eli_chart.slot_count++;/' chart_bars
+run "horizontal does not swap axes" include/eli/chart/eli_chart_category.h \
+    's/return \(g_eli_chart\.flags & ELI_CHART_HORIZONTAL\) != 0;/return false;/' chart_bars
+run "bars not pinned at zero" include/eli/chart/eli_chart_frame.h \
+    's/return ELI_CHART_AXIS_INCLUDE_ZERO;/return ELI_CHART_AXIS_NONE;/' chart_bars
+run "category hover off by one" include/eli/chart/eli_chart_category.h \
+    's/int cat = \(int\)floor\(lo \+ t \* \(hi - lo\) \+ 0\.5\);/int cat = (int)floor(lo + t * (hi - lo) + 1.5);/' chart_bars
 echo "red_proof_charts: ${fails} mutation(s) stayed green"
 [[ ${fails} -eq 0 ]]

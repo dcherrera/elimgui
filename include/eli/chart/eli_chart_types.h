@@ -28,6 +28,9 @@
 /** Ticks per axis (major and minor together). */
 #define ELI_CHART_MAX_TICKS 40
 
+/** Categories per chart (eli_chart_set_categories); more are ignored. */
+#define ELI_CHART_MAX_CATEGORIES 256
+
 /* ---------------------------------------------------------------------------
  * Flags
  * --------------------------------------------------------------------------- */
@@ -40,7 +43,8 @@ enum eli_chart_flags_ {
     ELI_CHART_NO_TOOLTIP     = 1 << 1,  /* hover highlight only, no tooltip window */
     ELI_CHART_NO_GRID        = 1 << 2,  /* no grid lines                          */
     ELI_CHART_NO_FRAME       = 1 << 3,  /* no frame background                    */
-    ELI_CHART_LEGEND_OUTSIDE = 1 << 4   /* legend right of the plot, not inside   */
+    ELI_CHART_LEGEND_OUTSIDE = 1 << 4,  /* legend right of the plot, not inside   */
+    ELI_CHART_HORIZONTAL     = 1 << 5   /* bars / boxes: categories on the y axis */
 };
 
 /** Per-axis flags for eli_chart_axes. */
@@ -61,7 +65,8 @@ enum eli_chart_series_flags_ {
     ELI_CHART_SERIES_BASELINE  = 1 << 0,  /* neutral ink (ELI_COL_CHART_BASELINE), 2 px */
     ELI_CHART_SERIES_DASHED    = 1 << 1,  /* dashed stroke                              */
     ELI_CHART_SERIES_MARKERS   = 1 << 2,  /* a square marker on every drawn point       */
-    ELI_CHART_SERIES_NO_LEGEND = 1 << 3   /* not listed in the legend                   */
+    ELI_CHART_SERIES_NO_LEGEND = 1 << 3,  /* not listed in the legend                   */
+    ELI_CHART_SERIES_STRIP     = 1 << 4   /* eli_chart_box: every sample as a point     */
 };
 
 /** How eli_chart_line_delta compares a series with its reference. */
@@ -100,26 +105,33 @@ typedef struct eli_chart_info {
     double y_min, y_max;              /* fitted or set y domain               */
     eli_chart_axis_flags x_flags, y_flags;
     eli_chart_ticks x_ticks, y_ticks;
+    int category_count;               /* categories set (capped)              */
     int series_count;                 /* recorded series (capped)             */
     int dropped_series;               /* series past ELI_CHART_MAX_SERIES     */
     int drawn_points[ELI_CHART_MAX_SERIES]; /* points emitted per series, after decimation */
     bool hidden[ELI_CHART_MAX_SERIES];      /* hidden from the legend this frame          */
 } eli_chart_info;
 
-/** One series' value at the hovered x. */
+/**
+ * One series' value at the hovered x (or category). For a bar, lo / hi are its
+ * error bounds; for a box, y is the median, lo / hi the quartiles and n the
+ * sample count.
+ */
 typedef struct eli_chart_hover_item {
     int series;                       /* index in record order                */
     const char *label;                /* the caller's label (borrowed)        */
-    int index;                        /* sample index                          */
+    int index;                        /* sample index, or category for bars / boxes */
     double x, y;
-    double lo, hi;                    /* band bounds when has_band             */
+    double lo, hi;                    /* band / error / quartile bounds when has_band */
     bool has_band;
+    int n;                            /* box: samples in the category           */
 } eli_chart_hover_item;
 
 /** What the pointer is over, valid after eli_chart_end until the next begin. */
 typedef struct eli_chart_hover {
     bool valid;                       /* false when the pointer is outside the plot */
     double x;                         /* x of the hovered sample (first series)     */
+    int category;                     /* hovered category, -1 when none             */
     int count;
     eli_chart_hover_item items[ELI_CHART_MAX_SERIES];
 } eli_chart_hover;

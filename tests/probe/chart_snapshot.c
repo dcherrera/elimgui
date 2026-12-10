@@ -20,7 +20,7 @@
 #include <eli/elimgui.h>
 
 #define W 920
-#define H 700
+#define H 1040
 
 static unsigned char g_fb[W * H * 3];
 static unsigned char *g_tex = NULL;
@@ -144,6 +144,32 @@ static void gallery(void)
                        &(eli_chart_line_style){ ELI_CHART_SERIES_DASHED, 0, 0.0f });
         eli_chart_line("markers", NULL, g_arm, 12,
                        &(eli_chart_line_style){ ELI_CHART_SERIES_MARKERS, 0, 0.0f });
+        eli_chart_end();
+    }
+    static const char *const arms[4] = { "bl_b0", "L1", "L2", "L3" };
+    static const double final_a[4] = { 2.65, 2.61, 2.58, 2.63 };
+    static const double lo_a[4] = { 2.63, 2.58, 2.55, 2.59 };
+    static const double hi_a[4] = { 2.67, 2.63, 2.60, 2.68 };
+    static const double final_b[4] = { 2.66, 2.60, 2.62, 2.60 };
+    static const double seeds[24] = { 2.64, 2.65, 2.66, 2.63, 2.67, 2.65,
+                                      2.60, 2.61, 2.62, 2.58, 2.63, 2.61,
+                                      2.56, 2.57, 2.58, 2.55, 2.60, 2.70,
+                                      2.62, 2.63, 2.59, 2.64, 2.68, 2.61 };
+    static const int counts[4] = { 6, 6, 6, 6 };
+    if (eli_chart_begin("##bars", eli_make_vec2(440, 320), 0)) {
+        eli_chart_axes(NULL, "final val_bpb", 0, 0);
+        eli_chart_set_categories(arms, 4);
+        eli_chart_bars("lr 8e-3", final_a, lo_a, hi_a, 4, NULL);
+        eli_chart_bars("lr 4e-3", final_b, NULL, NULL, 4, NULL);
+        eli_chart_end();
+    }
+    eli_same_line(0, -1);
+    if (eli_chart_begin("##box", eli_make_vec2(440, 320), ELI_CHART_HORIZONTAL)) {
+        eli_chart_axes("val_bpb", NULL, 0, 0);
+        eli_chart_set_categories(arms, 4);
+        eli_chart_box("seeds", seeds, counts, 4, NULL);
+        eli_chart_box("strip", seeds, counts, 4,
+                      &(eli_chart_line_style){ ELI_CHART_SERIES_STRIP, 0, 0.0f });
         eli_chart_end();
     }
     eli_end();
