@@ -15,7 +15,7 @@
 
 ELI_TEST(count_sentinels_are_sane) {
     /* Exact sizes of the color and style-var tables (drives array sizing). */
-    ELI_ASSERT_EQ(ELI_COL_COUNT, 56);
+    ELI_ASSERT_EQ(ELI_COL_COUNT, 66);
     ELI_ASSERT_EQ(ELI_STYLE_VAR_COUNT, 33);
     ELI_ASSERT_EQ(ELI_DATA_TYPE_COUNT, 10);
     ELI_ASSERT_EQ(ELI_DIR_COUNT, 4);
@@ -25,7 +25,10 @@ ELI_TEST(count_sentinels_are_sane) {
     ELI_ASSERT_EQ(ELI_COL_TEXT, 0);
     ELI_ASSERT_GT(ELI_COL_MODAL_WINDOW_DIM_BG, 0);
     ELI_ASSERT_LT(ELI_COL_MODAL_WINDOW_DIM_BG, ELI_COL_COUNT);
-    ELI_ASSERT_EQ(ELI_COL_MODAL_WINDOW_DIM_BG, ELI_COL_COUNT - 1);
+    /* Chart slots were appended after the Dear ImGui set; existing indices kept. */
+    ELI_ASSERT_EQ(ELI_COL_MODAL_WINDOW_DIM_BG, 55);
+    ELI_ASSERT_EQ(ELI_COL_CHART_SERIES_0, 56);
+    ELI_ASSERT_EQ(ELI_COL_CHART_BASELINE, ELI_COL_COUNT - 1);
 }
 
 ELI_TEST(direction_values) {
