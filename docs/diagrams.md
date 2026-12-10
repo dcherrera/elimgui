@@ -7,7 +7,7 @@ JavaScript, no external renderer, drawn through the window draw list like any
 widget. The syntax is a documented **subset** of mermaid's. Text outside it is
 an error shown inline, never a guess and never a crash.
 
-This document covers the widget, the cache, errors, and flowcharts.
+This document covers the widget, the cache, errors, flowcharts and xy charts.
 
 ---
 
@@ -34,7 +34,7 @@ eli_diagram("##flow",
 - `size`: a 0 component takes the diagram's own size, scaled down (never up) to
   fit the content width. `ELI_DIAGRAM_FIT` scales to the given size both ways.
 - `ELI_DIAGRAM_NO_ERRORS_INLINE`: on errors draw nothing and take no space.
-- The first keyword picks the type. Supported: `graph` / `flowchart`. Lines
+- The first keyword picks the type. Supported: `graph` / `flowchart`, `xychart-beta`. Lines
   starting with `%%` are comments. Statements end at a newline or `;`.
 
 ## Cache
@@ -141,12 +141,52 @@ Nodes: `ELI_COL_FRAME_BG` fill (`ELI_COL_FRAME_BG_HOVERED` when hovered),
 `ELI_COL_WINDOW_BG`. The error box uses `ELI_COL_FRAME_BG`, `ELI_COL_BORDER`,
 `ELI_COL_TEXT`.
 
+---
+
+## xy chart
+
+```
+xychart-beta
+  title "Final val_bpb by arm"
+  x-axis [bl_b0, L1, "L2 deep", L3]
+  y-axis "val_bpb" 2.4 --> 3.0
+  bar [2.65, 2.61, 2.58, 2.63]
+  line [2.66, 2.60, 2.62, 2.60]
+```
+
+Drawn by the [chart widgets](charts.md) (`eli_chart_bars`, `eli_chart_line`), so
+it looks exactly like a hand-written chart with the same data (a unit test checks
+the geometry is identical).
+
+| Statement | Meaning |
+|---|---|
+| `xychart-beta [horizontal]` | Header; `horizontal` puts the categories on y (bars only). |
+| `title "text"` or `title text` | A text line above the chart. |
+| `x-axis [a, "b c", d]` | Category names (quoted to hold spaces or commas). |
+| `x-axis "label" [a, b]` | Axis caption + categories. |
+| `x-axis "label" lo --> hi` | Caption + numeric range: the points are labelled evenly from lo to hi. |
+| `y-axis "label"` / `y-axis "label" lo --> hi` (or `[lo --> hi]`) | Caption, optional fixed range. |
+| `bar [1, 2.5, -3, 4e2]` / `line [...]` | A series; any number of each, drawn in order. |
+
+- Every series has one value per category; without an `x-axis` list, the first
+  series sets the count and the points are labelled 1..n.
+- Numbers: `[-+]digits[.digits][e[-+]digits]`, read with integer digits and an
+  exact power of ten (identical on every platform).
+- With two or more series the legend names them `bar 1`, `line 1`, ...
+- Limits: 256 values per series, 32 series, 256 categories.
+- Not supported (errors): line series in a horizontal chart, other keywords.
+
 ## Tests
+
+`tests/unit/test_diagram_xychart.c` (8 tests): every statement form and number
+form, errors with line and column, the value limit, geometry identical to a
+hand-written `eli_chart_*` chart, a golden in `tests/goldens/diagram_xychart/`,
+0 allocations on a cache hit, and a 5,000-edit fuzz.
 
 `tests/unit/test_diagram_flowchart.c` (19 tests): every syntax form, error lines
 and columns, limits, layout ranks / bends / directions / ordering / no overlap /
 edges ending on outlines, goldens in `tests/goldens/diagram_flowchart/` (TD, LR,
 cycle with labels, shapes, error box), errors and hover through the API, the cache
 (0 allocations on a hit, re-parse on change, compaction), and the fuzz.
-`tests/probe/red_proof_diagram.sh` applies 10 mutations that must each turn it
-red. `tests/probe/chart_snapshot.sh` renders diagrams to PNG as well.
+`tests/probe/red_proof_diagram.sh` applies 15 mutations (10 flowchart, 5 xy chart)
+that must each turn the suites red. `tests/probe/chart_snapshot.sh` renders diagrams to PNG as well.

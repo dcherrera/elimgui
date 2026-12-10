@@ -284,7 +284,9 @@ current suite/test counts (62 suites, 337 tests total as of Phase 32).
 |-------|-------|-----------------|
 | `test_diagram_flowchart` | 19 | Every node shape and edge form, quotes, comments, `;`, first shape wins; error lines/columns and messages; node/label/text limits; ranks, bends, LR/BT, crossing reduction, no overlap, edges end on outlines; goldens (TD, LR, cycle, shapes, error box); errors and hovered node through the API; cache hit allocates 0, text change re-parses, unused entries freed; 20,000-edit fuzz never crashes and reaches both layout and error paths |
 
-`tests/probe/red_proof_diagram.sh` runs 10 source mutations against it (all go red).
+| `test_diagram_xychart` | 8 | Every statement and number form; errors with line/column; value limit; geometry identical to a hand-written chart; golden; 0 allocations on a cache hit; 5,000-edit fuzz |
+
+`tests/probe/red_proof_diagram.sh` runs 15 source mutations against them (all go red).
 
 ### Live widgets
 
