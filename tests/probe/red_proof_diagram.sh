@@ -36,5 +36,15 @@ run "unused entries never freed" ${D}/eli_diagram_cache.h \
     's/    if \(keep <= 0\)\n        return;/    return;/' diagram
 run "hover ignores the node boxes" ${D}/eli_diagram_flowchart_draw.h \
     's/fabsf\(p\.x - ln->x\) <= ln->w \* 0\.5f/fabsf(p.x - ln->x) <= 0.0f/' diagram
+run "decimals not scaled" ${D}/eli_diagram_xychart.h \
+    's/            mant = mant \* 10\.0 \+ \(double\)\(c - .0.\);\n            exp10--;/            mant = mant * 10.0 + (double)(c - 48);/' xychart
+run "y range not applied" ${D}/eli_diagram_xychart.h \
+    's/            eli_chart_set_y_domain\(xy->y_lo, xy->y_hi\);/            (void)0;/' xychart
+run "bars drawn as lines" ${D}/eli_diagram_xychart.h \
+    's/        if \(s->line\)\n            eli_chart_line/        if (!s->line)\n            eli_chart_line/' xychart
+run "series length not checked" ${D}/eli_diagram_xychart.h \
+    's/if \(s->count != n\) \{/if (0) {/' xychart
+run "horizontal ignored" ${D}/eli_diagram_xychart.h \
+    's/    xy->horizontal = eli_diagram__at_word\(lx, "horizontal"\);/    xy->horizontal = false;/' xychart
 echo "red_proof_diagram: ${fails} mutation(s) stayed green"
 [[ ${fails} -eq 0 ]]

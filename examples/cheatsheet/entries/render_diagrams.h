@@ -3,8 +3,8 @@
 /**
  * @file render_diagrams.h
  * @brief Live render functions for the cheatsheet's Diagrams category: a
- *        flowchart from mermaid-style text, and the inline error box bad text
- *        gets.
+ *        flowchart from mermaid-style text, an xy chart, and the inline error
+ *        box bad text gets.
  *
  * @status Cheatsheet content (diagrams). Not library API.
  * @issues None
@@ -32,6 +32,19 @@ static void cheat_render_diagram_errors(void)
 {
     eli_diagram("##cheat_bad", "graph TD\n  A --> \n  B -> C\n  subgraph x\n",
                 eli_make_vec2(0.0f, 0.0f));
+}
+
+/** An xy chart from text, drawn by the chart widgets. */
+static void cheat_render_diagram_xychart(void)
+{
+    eli_diagram("##cheat_xy",
+                "xychart-beta\n"
+                "  title \"Final val_bpb by arm\"\n"
+                "  x-axis [baseline, L1, L2, L3]\n"
+                "  y-axis \"val_bpb\" 2.4 --> 3.0\n"
+                "  bar [2.65, 2.61, 2.58, 2.63]\n"
+                "  line [2.66, 2.60, 2.62, 2.60]\n",
+                eli_make_vec2(0.0f, 220.0f));
 }
 
 #endif /* CHEAT_RENDER_DIAGRAMS_H */

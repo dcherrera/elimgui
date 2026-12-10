@@ -26,6 +26,19 @@
   "    eli_make_vec2(0, 0));",
   cheat_render_diagram_flowchart },
 
+{ "Diagrams", "XY Chart",
+  "eli_diagram(label, \"xychart-beta\\n...\", size)",
+  "Title, x-axis categories or a numeric range, y-axis caption and range, any "
+  "number of bar and line series. Drawn by the chart widgets, so it matches a "
+  "hand-written eli_chart_* chart.",
+  "eli_diagram(\"##xy\",\n"
+  "    \"xychart-beta\\n\"\n"
+  "    \"  x-axis [baseline, L1, L2, L3]\\n\"\n"
+  "    \"  y-axis \\\"val_bpb\\\" 2.4 --> 3.0\\n\"\n"
+  "    \"  bar [2.65, 2.61, 2.58, 2.63]\\n\",\n"
+  "    eli_make_vec2(0, 220));",
+  cheat_render_diagram_xychart },
+
 { "Diagrams", "Errors Inline",
   "int eli_diagram_errors(label, out, max)",
   "Text outside the subset never crashes: the widget draws an error box with the "

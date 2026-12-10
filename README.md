@@ -62,7 +62,7 @@ include/eli/
 │                    #   combo, trees, menus, popups, tooltips, tables, tabs, …
 ├── chart/           # charts: axes, ticks, legend, hover; lines, bands, deltas,
 │                    #   bars with error whiskers, box / strip, scatter, heatmap
-├── diagram/         # mermaid-style text diagrams: flowchart (layered layout)
+├── diagram/         # mermaid-style text diagrams: flowchart, xy chart
 ├── interaction/     # disabling, clipping, focus
 ├── util/            # list clipper, viewport, settings, logging, memory
 ├── demo/            # demo + debug windows

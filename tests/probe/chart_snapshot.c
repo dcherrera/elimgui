@@ -216,6 +216,10 @@ static void diagrams(void)
     eli_diagram("##flow", flow, eli_make_vec2(0, 0));
     eli_diagram("##lr", lr, eli_make_vec2(0, 0));
     eli_diagram("##bad", bad, eli_make_vec2(0, 0));
+    eli_diagram("##xy", "xychart-beta\n  title \"Final val_bpb by arm\"\n"
+                        "  x-axis [bl_b0, L1, L2, L3]\n  y-axis \"val_bpb\" 2.4 --> 3.0\n"
+                        "  bar [2.65, 2.61, 2.58, 2.63]\n  line [2.66, 2.60, 2.62, 2.60]\n",
+                eli_make_vec2(440, 240));
     eli_end();
 }
 

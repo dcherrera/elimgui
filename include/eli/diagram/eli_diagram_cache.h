@@ -17,6 +17,7 @@
 #define ELI_DIAGRAM_ELI_DIAGRAM_CACHE_H
 
 #include "eli_diagram_flowchart_layout.h"
+#include "eli_diagram_xychart.h"
 
 #include "../core/eli_context.h"
 #include "../id/eli_id.h"
@@ -24,7 +25,8 @@
 /** Diagram types the first keyword selects. */
 typedef enum {
     ELI_DIAGRAM__KIND_NONE = 0,
-    ELI_DIAGRAM__KIND_FLOWCHART
+    ELI_DIAGRAM__KIND_FLOWCHART,
+    ELI_DIAGRAM__KIND_XYCHART
 } eli_diagram__kind;
 
 /** One cached diagram. */
@@ -38,6 +40,7 @@ typedef struct eli_diagram__entry {
     eli_diagram__vec errors;          /* eli_diagram_error           */
     eli_diagram__flow flow;
     eli_diagram__flow_layout layout;
+    eli_diagram__xy xy;
     bool laid_out;
     const void *layout_font;          /* layout key: font and size   */
     float layout_size;
@@ -53,6 +56,7 @@ static inline void eli_diagram__entry_free(eli_diagram__entry *e)
     eli_diagram__vec_free(&e->errors);
     eli_diagram__flow_free(&e->flow);
     eli_diagram__layout_free(&e->layout);
+    eli_diagram__xy_free(&e->xy);
     memset(e, 0, sizeof(*e));
 }
 
@@ -141,9 +145,16 @@ static inline void eli_diagram__parse(eli_diagram__entry *e)
         eli_diagram__flow_parse(&lx, &e->flow);
         return;
     }
+    if (eli_diagram__at_word(&lx, "xychart-beta")) {
+        e->kind = ELI_DIAGRAM__KIND_XYCHART;
+        lx.pos += 12;
+        eli_diagram__xy_parse(&lx, &e->xy);
+        return;
+    }
     int off = 0, len = 0;
     eli_diagram__read_ident(&lx, &off, &len);
-    eli_diagram__error(&lx, lx.pos - len, "unknown diagram type '%.*s' (supported: flowchart)",
+    eli_diagram__error(&lx, lx.pos - len,
+                       "unknown diagram type '%.*s' (supported: flowchart, xychart-beta)",
                        len > 24 ? 24 : len, e->text + off);
 }
 
