@@ -34,10 +34,11 @@
 
 /**
  * Release all widget-subsystem heap state (table pool, tab-bar pool, plot
- * and chart scratch, settings store, log buffer, pending drag-drop payload, clipboard
- * fallback) and remove every live widget (their layers go). Registered as
- * the context's widget_shutdown_fn by eli_frame_begin so eli_destroy_context
- * can reach it without a core->widget include cycle.
+ * and chart scratch, diagram cache, settings store, log buffer, pending
+ * drag-drop payload, clipboard fallback) and remove every live widget (their
+ * layers go). Registered as the context's widget_shutdown_fn by
+ * eli_frame_begin so eli_destroy_context can reach it without a core->widget
+ * include cycle.
  *
  * @param ctx  Owning context (unused; the widget pools are module globals).
  *
@@ -51,6 +52,7 @@ static inline void eli_frame__shutdown_widgets(struct eli_context *ctx)
     eli_tab_shutdown();
     eli_plot_shutdown();
     eli_chart_shutdown();
+    eli_diagram_shutdown();
     eli_settings_clear();
     eli_log_shutdown();
     eli_clear_drag_drop();
