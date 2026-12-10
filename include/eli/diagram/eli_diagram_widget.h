@@ -17,6 +17,7 @@
 
 #include "eli_diagram_cache.h"
 #include "eli_diagram_flowchart_draw.h"
+#include "eli_diagram_gantt_draw.h"
 
 #include "../widgets/eli_widget_behavior.h"
 #include "../window/eli_window_query.h"
@@ -79,8 +80,8 @@ static inline void eli_diagram__ensure_layout(eli_diagram__entry *e)
     if (e->errors.count > 0 || (e->laid_out && e->layout_font == font && e->layout_size == size))
         return;
     e->laid_out = false;
-    if (e->kind == ELI_DIAGRAM__KIND_XYCHART) {
-        e->laid_out = true;     /* the chart widget lays itself out each frame */
+    if (e->kind != ELI_DIAGRAM__KIND_FLOWCHART) {
+        e->laid_out = true;     /* the other kinds lay themselves out while drawing */
         return;
     }
     if (e->kind != ELI_DIAGRAM__KIND_FLOWCHART)
@@ -105,6 +106,41 @@ static inline float eli_diagram__scale(eli_vec2 nat, eli_vec2 sz, eli_diagram_fl
     return fminf(1.0f, sx);
 }
 
+/** Natural size of a flowchart or timeline (layout pixels plus margins). */
+static inline eli_vec2 eli_diagram__natural(const eli_diagram__entry *e)
+{
+    eli_vec2 n = eli_make_vec2(e->layout.width, e->layout.height);
+    if (e->kind == ELI_DIAGRAM__KIND_TIMELINE) {
+        eli_diagram__tl_metrics m = eli_diagram__tl_measure(e->text, &e->timeline);
+        n = eli_diagram__tl_size(&e->timeline, &m);
+    }
+    return eli_make_vec2(n.x + 2.0f * ELI_DIAGRAM_MARGIN, n.y + 2.0f * ELI_DIAGRAM_MARGIN);
+}
+
+/** Draw a gantt chart filling the width (its own sizing; hover shows a tooltip). */
+static inline bool eli_diagram__gantt_widget(eli_diagram__entry *e, eli_vec2 size, float avail)
+{
+    eli_window *win = eli_get_current_context()->current_window;
+    float w = size.x > 0.0f ? size.x : avail;
+    eli_diagram__gantt_geom m = eli_diagram__gantt_layout(e->text, &e->gantt, win->cursor_pos, w);
+    eli_vec2 sz = eli_make_vec2(w, size.y > 0.0f ? size.y : m.height);
+    eli_rect bb = eli_make_rect(win->cursor_pos.x, win->cursor_pos.y, sz.x, sz.y);
+    eli_item_size(sz, 0.0f);
+    if (!eli_item_add(e->id, bb, 0))
+        return true;
+    eli_draw_list *dl = eli_get_window_draw_list();
+    eli_vec2 bmin = eli_make_vec2(bb.x, bb.y), bmax = eli_make_vec2(bb.x + bb.w, bb.y + bb.h);
+    eli_draw_list_push_clip_rect(dl, bmin, bmax, true);
+    eli_diagram__gantt_draw(dl, e->text, &e->gantt, &m);
+    eli_draw_list_pop_clip_rect(dl);
+    e->hovered = -1;
+    if (eli_is_window_hovered() && eli_is_mouse_hovering_rect(bmin, bmax, true))
+        e->hovered = eli_diagram__gantt_task_at(&e->gantt, &m, eli_get_mouse_pos());
+    if (e->hovered >= 0)
+        eli_diagram__gantt_tooltip(e->text, &e->gantt, e->hovered);
+    return true;
+}
+
 /**
  * Draw a mermaid-style diagram from text (see docs/diagrams.md for the subset).
  * The text is parsed and laid out only when it changes. Bad text draws an error
@@ -114,7 +150,8 @@ static inline float eli_diagram__scale(eli_vec2 nat, eli_vec2 sz, eli_diagram_fl
  * @param text      Diagram text (need not be NUL-terminated).
  * @param text_len  Bytes of text.
  * @param size      Item size; 0 components take the diagram's size (scaled down
- *                  to the content width). ELI_DIAGRAM_FIT scales to `size`.
+ *                  to the content width; gantt and xy charts fill the width).
+ *                  ELI_DIAGRAM_FIT scales flowcharts and timelines to `size`.
  * @param flags     eli_diagram_flags.
  * @return          true when the diagram drew, false on errors (or when skipped).
  *
@@ -137,14 +174,14 @@ static inline bool eli_diagram_ex(const char *label, const char *text, int text_
     bool ok = e->errors.count == 0 && e->laid_out;
     if (!ok && (flags & ELI_DIAGRAM_NO_ERRORS_INLINE))
         return false;
+    float avail = eli_max_f(eli_get_content_region_avail().x, 1.0f);
     if (ok && e->kind == ELI_DIAGRAM__KIND_XYCHART)
         return eli_diagram__xy_draw(label, &e->xy, size);
+    if (ok && e->kind == ELI_DIAGRAM__KIND_GANTT)
+        return eli_diagram__gantt_widget(e, size, avail);
 
     eli_window *win = ctx->current_window;
-    eli_vec2 nat = ok ? eli_make_vec2(e->layout.width + 2.0f * ELI_DIAGRAM_MARGIN,
-                                      e->layout.height + 2.0f * ELI_DIAGRAM_MARGIN)
-                      : eli_diagram__error_box_size(e);
-    float avail = eli_max_f(eli_get_content_region_avail().x, 1.0f);
+    eli_vec2 nat = ok ? eli_diagram__natural(e) : eli_diagram__error_box_size(e);
     eli_vec2 sz = eli_make_vec2(size.x > 0.0f ? size.x : fminf(nat.x, avail),
                                 size.y > 0.0f ? size.y : 0.0f);
     eli_vec2 room = eli_make_vec2(sz.x, size.y > 0.0f ? sz.y : FLT_MAX);
@@ -163,15 +200,19 @@ static inline bool eli_diagram_ex(const char *label, const char *text, int text_
     eli_diagram__view view = { eli_make_vec2(bb.x + ELI_DIAGRAM_MARGIN * scale,
                                              bb.y + ELI_DIAGRAM_MARGIN * scale),
                                scale, eli_get_font(), eli_get_font_size() * scale };
-    e->hovered = -1;
-    eli_vec2 mouse = eli_get_mouse_pos();
     eli_vec2 bmin = eli_make_vec2(bb.x, bb.y), bmax = eli_make_vec2(bb.x + bb.w, bb.y + bb.h);
-    if (eli_is_window_hovered() && eli_is_mouse_hovering_rect(bmin, bmax, true))
-        e->hovered = eli_diagram__flow_node_at(&e->flow, &e->layout,
-                                               eli_make_vec2((mouse.x - view.origin.x) / scale,
-                                                             (mouse.y - view.origin.y) / scale));
     eli_draw_list_push_clip_rect(dl, bmin, bmax, true);
-    eli_diagram__flow_draw(dl, &view, e->text, &e->flow, &e->layout, e->hovered);
+    if (e->kind == ELI_DIAGRAM__KIND_TIMELINE) {
+        eli_diagram__timeline_draw(dl, &view, e->text, &e->timeline);
+    } else {
+        e->hovered = -1;
+        eli_vec2 mouse = eli_get_mouse_pos();
+        eli_vec2 local = eli_make_vec2((mouse.x - view.origin.x) / scale,
+                                       (mouse.y - view.origin.y) / scale);
+        if (eli_is_window_hovered() && eli_is_mouse_hovering_rect(bmin, bmax, true))
+            e->hovered = eli_diagram__flow_node_at(&e->flow, &e->layout, local);
+        eli_diagram__flow_draw(dl, &view, e->text, &e->flow, &e->layout, e->hovered);
+    }
     eli_draw_list_pop_clip_rect(dl);
     return true;
 }
@@ -215,7 +256,8 @@ static inline int eli_diagram_errors(const char *label, eli_diagram_error *out, 
 static inline bool eli_diagram_hovered_node(const char *label, char *buf, size_t size)
 {
     const eli_diagram__entry *e = eli_diagram__cache_find(eli_get_id(label));
-    if (e == NULL || e->hovered < 0 || buf == NULL || size == 0)
+    if (e == NULL || e->hovered < 0 || buf == NULL || size == 0 ||
+        e->kind != ELI_DIAGRAM__KIND_FLOWCHART)
         return false;
     const eli_diagram__flow_node *n = &ELI_DIAGRAM__AT(e->flow.nodes, eli_diagram__flow_node,
                                                        e->hovered);
