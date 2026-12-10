@@ -7,7 +7,8 @@ JavaScript, no external renderer, drawn through the window draw list like any
 widget. The syntax is a documented **subset** of mermaid's. Text outside it is
 an error shown inline, never a guess and never a crash.
 
-This document covers the widget, the cache, errors, flowcharts and xy charts.
+This document covers the widget, the cache, errors, flowcharts, xy charts,
+timelines and gantt charts.
 
 ---
 
@@ -34,7 +35,8 @@ eli_diagram("##flow",
 - `size`: a 0 component takes the diagram's own size, scaled down (never up) to
   fit the content width. `ELI_DIAGRAM_FIT` scales to the given size both ways.
 - `ELI_DIAGRAM_NO_ERRORS_INLINE`: on errors draw nothing and take no space.
-- The first keyword picks the type. Supported: `graph` / `flowchart`, `xychart-beta`. Lines
+- The first keyword picks the type. Supported: `graph` / `flowchart`,
+  `xychart-beta`, `timeline`, `gantt`. Lines
   starting with `%%` are comments. Statements end at a newline or `;`.
 
 ## Cache
@@ -176,7 +178,81 @@ the geometry is identical).
 - Limits: 256 values per series, 32 series, 256 categories.
 - Not supported (errors): line series in a horizontal chart, other keywords.
 
+---
+
+## Timeline
+
+```
+timeline
+  title Assay rollout
+  section Build
+    12-03 : store : writer
+    12-05 : mirror
+  section Use
+    12-08 : Research view : charts
+          : picker
+```
+
+| Statement | Meaning |
+|---|---|
+| `timeline` | Header. |
+| `title text` | A title line. |
+| `section text` | Following periods belong to it (a coloured band, label above). |
+| `period : event : event` | A period and its events (any text without `:`). |
+| `: event` | More events for the period above. |
+
+Periods are evenly spaced boxes on an axis (column width fits the widest text),
+events stack under them. Sections take the chart series colours in order.
+Limits: 128 periods, 512 events. Scales down to the content width like a flowchart.
+
+## Gantt
+
+```
+gantt
+  title Charts plan
+  dateFormat YYYY-MM-DD
+  section Charts
+    Core + line    :done, p1, 2026-12-10, 1d
+    Scatter + heat :active, p3, after p1, 2d
+  section Diagrams
+    Flowchart      :crit, p4, after p3, 3d
+    Release        :milestone, after p4, 0d
+```
+
+| Statement | Meaning |
+|---|---|
+| `gantt` | Header. |
+| `title text` | A title line. |
+| `dateFormat YYYY-MM-DD` | The only date format (optional). |
+| `section text` | Following tasks form a banded group labelled on the left. |
+| `name : [tags,] [id,] [start,] end` | A task. |
+
+- **Tags** (any order, first): `done` (dimmed), `active` (outlined), `crit`
+  (alert colour), `milestone` (a diamond at the start).
+- **Start**: a date, or `after id [id ...]` (the latest of their ends). Omitted:
+  the previous task's end. The first task needs a start.
+- **End**: a date (the bar ends where that day begins) or a duration `Nd` / `Nw`.
+- With two items the first is an id when it is not a date or `after ...`.
+- `after` may name tasks written later; starts resolve in passes. An unknown id,
+  a cycle, a first task without a start, or an end before the start is an error
+  on that task's line.
+- Dates are day numbers from integer civil-calendar math (leap years checked;
+  no time zones, no time of day).
+- The chart fills the width; the date axis ticks every 1, 2, 7 or 14 days, or on
+  the 1st of every 1, 2, 3, 6 or 12 months, keeping 70 px between labels. Task
+  names sit inside their bar when they fit, else beside it (left of it at the
+  right edge). Hover a row for its name, dates and length.
+- Not supported (errors): `axisFormat`, `excludes`, `includes`, `todayMarker`,
+  `tickInterval`, `weekday`, `click`, other date formats, times of day.
+- Limit: 128 tasks.
+
 ## Tests
+
+`tests/unit/test_diagram_timeline_gantt.c` (11 tests): date math (leap years,
+month ends, a round trip over ±200,000 days), timeline parsing and errors, gantt
+resolution (tags, chains, forward references, durations, previous starts) and
+errors with line and column, goldens in `tests/goldens/diagram_timeline_gantt/`,
+gantt hover, 0 allocations on a cache hit, and a 6,000-edit fuzz.
 
 `tests/unit/test_diagram_xychart.c` (8 tests): every statement form and number
 form, errors with line and column, the value limit, geometry identical to a
@@ -188,5 +264,5 @@ and columns, limits, layout ranks / bends / directions / ordering / no overlap /
 edges ending on outlines, goldens in `tests/goldens/diagram_flowchart/` (TD, LR,
 cycle with labels, shapes, error box), errors and hover through the API, the cache
 (0 allocations on a hit, re-parse on change, compaction), and the fuzz.
-`tests/probe/red_proof_diagram.sh` applies 15 mutations (10 flowchart, 5 xy chart)
-that must each turn the suites red. `tests/probe/chart_snapshot.sh` renders diagrams to PNG as well.
+`tests/probe/red_proof_diagram.sh` applies 21 mutations (10 flowchart, 5 xy chart,
+6 timeline/gantt) that must each turn the suites red. `tests/probe/chart_snapshot.sh` renders diagrams to PNG as well.
