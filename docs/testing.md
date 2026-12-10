@@ -270,9 +270,11 @@ current suite/test counts (62 suites, 337 tests total as of Phase 32).
 
 | Suite | Tests | What is covered |
 |-------|-------|-----------------|
-| `test_chart_line` | 22 | Goldens (lines + baseline + target, band, log-y markers, delta ratio, NaN gap dashed, hidden series after a legend click); floor-log10 exactness, linear fit/ticks, log ticks, tick labels; x fitted to data and y to whole ticks; log skips non-positive; delta interpolation; line and band decimation keep column min/max; hover per series and band bounds; nested begin refused; series past the pool counted; same inputs same geometry; 0 allocations over 100 steady frames per scene |
+| `test_chart_line` | 22 | Goldens (lines + baseline + target, band, log-y markers, delta ratio, NaN gap dashed, hidden series after a legend click); floor-log10 exactness, linear fit/ticks, log ticks, tick labels; x fitted to data and y with a 5% margin; log skips non-positive; delta interpolation; line and band decimation keep column min/max; hover per series and band bounds; nested begin refused; series past the pool counted; same inputs same geometry; 0 allocations over 100 steady frames per scene |
 
-`tests/probe/red_proof_charts.sh` runs ten source mutations against it (all go red).
+| `test_chart_bars` | 12 | Goldens (grouped bars with errors, horizontal bars, box, strip); quartiles and whiskers vs hand values; heapsort vs a reference sort; bars pin the value axis at 0, categories span -0.5..n-0.5; horizontal swaps axes; hover reports category, errors, median/quartiles/n; unnamed categories use indices; 0 allocations at steady state |
+
+`tests/probe/red_proof_charts.sh` runs 17 source mutations against them (all go red).
 
 ### Live widgets
 

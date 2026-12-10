@@ -54,3 +54,34 @@
   "eli_chart_axes(\"epoch\", \"loss\", ELI_CHART_AXIS_NONE, ELI_CHART_AXIS_LOG);\n"
   "eli_chart_line(\"loss\", NULL, loss, 8, &markers);",
   cheat_render_chart_log },
+
+{ "Charts", "Bars with Error Bars",
+  "void eli_chart_set_categories(names, count)\n"
+  "void eli_chart_bars(label, values, err_lo, err_hi, count, style)",
+  "One bar per category; err_lo / err_hi are absolute bounds drawn as a whisker "
+  "(e.g. the seed min and max). Several bar series group side by side. Bars start "
+  "at 0; hover a category for its values.",
+  "eli_chart_set_categories(arms, 4);\n"
+  "eli_chart_bars(\"mean, seed range\", final, seed_min, seed_max, 4, NULL);",
+  cheat_render_chart_bars },
+
+{ "Charts", "Horizontal Bars",
+  "bool eli_chart_begin(label, size, ELI_CHART_HORIZONTAL)",
+  "Categories on the y axis and values along x: room for long names.",
+  "if (eli_chart_begin(\"##arms\", eli_make_vec2(0, 200), ELI_CHART_HORIZONTAL)) {\n"
+  "    eli_chart_set_categories(arms, 4);\n"
+  "    eli_chart_bars(\"mean\", final, seed_min, seed_max, 4, NULL);\n"
+  "    eli_chart_end();\n"
+  "}",
+  cheat_render_chart_hbars },
+
+{ "Charts", "Box and Strip",
+  "void eli_chart_box(label, samples, counts, groups, style)",
+  "Per category: box from Q1 to Q3, median, whiskers to the last sample within "
+  "1.5 IQR, outliers as points. ELI_CHART_SERIES_STRIP draws every sample instead "
+  "(spread by a fixed hash, so it never moves).",
+  "eli_chart_line_style strip = { ELI_CHART_SERIES_STRIP, 0, 0.0f };\n"
+  "eli_chart_set_categories(arms, 4);\n"
+  "eli_chart_box(\"box\", seeds, counts, 4, NULL);      /* counts[i] seeds per arm */\n"
+  "eli_chart_box(\"strip\", seeds, counts, 4, &strip);",
+  cheat_render_chart_box },

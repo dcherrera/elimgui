@@ -4,7 +4,8 @@
  * @file render_charts.h
  * @brief Live render functions for the cheatsheet's Charts category: line
  *        chart with a baseline and target, min-max band, delta to a reference,
- *        log axis. Data is literal (no <math.h>).
+ *        log axis, bars with error whiskers, horizontal bars, box and strip
+ *        plots. Data is literal (no <math.h>).
  *
  * @status Cheatsheet content (charts). Not library API.
  * @issues None
@@ -70,6 +71,52 @@ static void cheat_render_chart_log(void)
     if (eli_chart_begin("##cheat_log", eli_make_vec2(0.0f, 200.0f), ELI_CHART_NONE)) {
         eli_chart_axes("epoch", "loss", ELI_CHART_AXIS_NONE, ELI_CHART_AXIS_LOG);
         eli_chart_line("loss", NULL, s_loss, 8, &markers);
+        eli_chart_end();
+    }
+}
+
+/* Per-arm results: final metric, seed min / max, and every seed. */
+static const char *const k_cheat_arms[4] = { "baseline", "L1", "L2", "L3" };
+static const double k_cheat_final[4] = { 2.65, 2.61, 2.58, 2.63 };
+static const double k_cheat_min[4] = { 2.63, 2.58, 2.55, 2.59 };
+static const double k_cheat_max[4] = { 2.67, 2.63, 2.60, 2.68 };
+static const double k_cheat_seeds[24] = { 2.64, 2.65, 2.66, 2.63, 2.67, 2.65,
+                                          2.60, 2.61, 2.62, 2.58, 2.63, 2.61,
+                                          2.56, 2.57, 2.58, 2.55, 2.60, 2.70,
+                                          2.62, 2.63, 2.59, 2.64, 2.68, 2.61 };
+static const int k_cheat_counts[4] = { 6, 6, 6, 6 };
+
+/** Final metric per arm with the seed range as error whiskers. */
+static void cheat_render_chart_bars(void)
+{
+    if (eli_chart_begin("##cheat_bars", eli_make_vec2(0.0f, 200.0f), ELI_CHART_NONE)) {
+        eli_chart_axes(NULL, "final val_bpb", ELI_CHART_AXIS_NONE, ELI_CHART_AXIS_NONE);
+        eli_chart_set_categories(k_cheat_arms, 4);
+        eli_chart_bars("mean, seed range", k_cheat_final, k_cheat_min, k_cheat_max, 4, NULL);
+        eli_chart_end();
+    }
+}
+
+/** The same bars along x, for long category names. */
+static void cheat_render_chart_hbars(void)
+{
+    if (eli_chart_begin("##cheat_hbars", eli_make_vec2(0.0f, 200.0f), ELI_CHART_HORIZONTAL)) {
+        eli_chart_axes("final val_bpb", NULL, ELI_CHART_AXIS_NONE, ELI_CHART_AXIS_NONE);
+        eli_chart_set_categories(k_cheat_arms, 4);
+        eli_chart_bars("mean", k_cheat_final, k_cheat_min, k_cheat_max, 4, NULL);
+        eli_chart_end();
+    }
+}
+
+/** Seed spread per arm: box (quartiles, median, whiskers) and strip side by side. */
+static void cheat_render_chart_box(void)
+{
+    eli_chart_line_style strip = { ELI_CHART_SERIES_STRIP, 0, 0.0f };
+    if (eli_chart_begin("##cheat_box", eli_make_vec2(0.0f, 200.0f), ELI_CHART_NONE)) {
+        eli_chart_axes(NULL, "val_bpb", ELI_CHART_AXIS_NONE, ELI_CHART_AXIS_NONE);
+        eli_chart_set_categories(k_cheat_arms, 4);
+        eli_chart_box("box", k_cheat_seeds, k_cheat_counts, 4, NULL);
+        eli_chart_box("strip", k_cheat_seeds, k_cheat_counts, 4, &strip);
         eli_chart_end();
     }
 }
