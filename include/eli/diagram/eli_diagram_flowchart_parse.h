@@ -6,14 +6,7 @@
  *        direction header, nodes with six shapes, edges in five styles with
  *        `|label|` or `-- label -->` text, chains and `&` groups. Labels are
  *        slices of the cached text, so the model holds no strings of its own.
- *
- * Grammar, per statement:
- *   statement := group (edge group)*
- *   group     := node ('&' node)*
- *   node      := id (shape)?            id = [A-Za-z0-9_]+
- *   shape     := [t] (t) {t} ((t)) ([t]) [[t]]   t = text or "quoted text"
- *   edge      := '<'? arrow ('|' text '|')?   or  '--' text '-->' (and -. .-> / == ==>)
- *   arrow     := -->  ---  -.->  -.-  ==>  ===   (extra '-' / '=' allowed)
+ *        The grammar is below the header.
  *
  * @status Diagram flowchart.
  * @issues None
@@ -23,6 +16,16 @@
 #define ELI_DIAGRAM_ELI_DIAGRAM_FLOWCHART_PARSE_H
 
 #include "eli_diagram_lex.h"
+
+/*
+ * Grammar, per statement:
+ *   statement := group (edge group)*
+ *   group     := node ('&' node)*
+ *   node      := id (shape)?            id = [A-Za-z0-9_]+
+ *   shape     := [t] (t) {t} ((t)) ([t]) [[t]]   t = text or "quoted text"
+ *   edge      := '<'? arrow ('|' text '|')?   or  '--' text '-->' (and -. .-> / == ==>)
+ *   arrow     := -->  ---  -.->  -.-  ==>  ===   (extra '-' / '=' allowed)
+ */
 
 /** Node shapes. */
 typedef enum {
