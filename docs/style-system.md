@@ -33,6 +33,9 @@ slots such as `Separator = Border`).
   style (`eli_get_style()`).
 - Only the color table is written; sizing/spacing fields are left untouched
   (they are seeded with defaults by `eli_create_context`).
+- After the Dear ImGui slots come the chart slots `ELI_COL_CHART_SERIES_0..7`,
+  `ELI_COL_CHART_GRID` and `ELI_COL_CHART_BASELINE` (see [Charts](charts.md#colours)),
+  appended so existing indices are unchanged.
 
 ```c
 eli_context *ctx = eli_create_context();

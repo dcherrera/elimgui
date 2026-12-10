@@ -100,6 +100,19 @@ Other checks:
   (`tests/web/wasm_smoke.mjs`) the way `web/elimgui.js` does.
 - `tests/probe/` holds measurement scripts (JAClibc native probe, 1-TU vs 5-TU size).
 
+### Golden traces
+
+`tests/eli_test_trace.h` serialises the geometry one widget appended to a draw
+list: per command the clip rect and the element count inside the range, per
+vertex the position rounded to 1/8 px and the packed colour, then the index
+count and an FNV-1a hash of the indices relative to the first vertex.
+`test_trace_check(dl, mark, suite, name)` compares it with
+`tests/goldens/<suite>/<name>.txt`; on a mismatch the actual trace goes to
+`<build dir>/<name>.trace` and the first differing line is printed.
+`ELI_UPDATE_GOLDENS=1 ./build.sh test <filter>` rewrites the goldens; review the
+diff before committing. Tests that use it load the embedded ProggyClean font
+(`tests/eli_test_ui.h`), so labels are part of the geometry.
+
 ### Filtered run
 
 ```bash
@@ -144,7 +157,7 @@ current suite/test counts (62 suites, 337 tests total as of Phase 32).
 |-------|-------|-----------------|
 | `test_core_types` | 8 | `eli_vec2` arithmetic, scalar helpers (`eli_min_f`, `eli_max_f`, `eli_clamp_f`), rect dimensions/corners/contains, `ELI_COL32` packing, color `u32↔vec4` round-trip, out-of-range saturation |
 | `test_core_context` | 8 | Context create/destroy, IO zeroing, style defaults, frame scope flag, within-frame assertions |
-| `test_core_enums` | 7 | Enum value correctness (key codes, mouse buttons, color indices, style-var indices, flag bits) |
+| `test_core_enums` | 7 | Enum value correctness (key codes, mouse buttons, color indices incl. the appended chart slots, style-var indices, flag bits) |
 | `test_platform` | 3 | `eli_platform.h` seam: `ELI_TEST_HOSTED` pulls host libc, sizes match expectations |
 
 ### ID hashing
@@ -241,7 +254,7 @@ current suite/test counts (62 suites, 337 tests total as of Phase 32).
 | `test_style_stack` | 6 | `eli_push/pop_style_color`, `eli_push/pop_style_var`, `eli_push/pop_item_flag` |
 | `test_style_utils` | 7 | `eli_get_color_u32`, `eli_get_style_color_name`, HSV↔RGB conversions |
 | `test_mem` | 8 | Default allocator, custom allocator override, `eli_mem_alloc`/`eli_mem_free` |
-| `test_mem_coverage` | 11 | libc allocator redefined to catch bypasses: every category (context, font, windows, storage, draw list, table, tab bar, plot, docking, overlays, drag-drop, logging, settings) allocates through the seam; destroy returns every block |
+| `test_mem_coverage` | 12 | libc allocator redefined to catch bypasses: every category (context, font, windows, storage, draw list, table, tab bar, plot, chart, docking, overlays, drag-drop, logging, settings) allocates through the seam; destroy returns every block |
 
 ### Font system
 
@@ -252,6 +265,14 @@ current suite/test counts (62 suites, 337 tests total as of Phase 32).
 | `test_text_wrap` | 7 | O(n) word wrap vs. a verbatim copy of the old O(n²) loop (fixed + fuzzed UTF-8, bit-identical widths), `eli_text_wrapped` geometry and linear glyph lookups, `add_text_ex` `wrap_width` |
 | `test_font_pages` | 11 | On-demand glyphs (== baked glyph and texels), missing-codepoint cache, backend hooks + dirty upload, LRU recycle, soft cap, idle free, two-level lookup, text switching page textures, allocations through the eli_mem seam |
 | `test_font_fallback` | 8 | Merge mode (missing codepoints only, baseline, cell-advance fit, baked == on-demand), tofu box default, `fallback_char`, custom glyph ranges |
+
+### Charts
+
+| Suite | Tests | What is covered |
+|-------|-------|-----------------|
+| `test_chart_line` | 22 | Goldens (lines + baseline + target, band, log-y markers, delta ratio, NaN gap dashed, hidden series after a legend click); floor-log10 exactness, linear fit/ticks, log ticks, tick labels; x fitted to data and y to whole ticks; log skips non-positive; delta interpolation; line and band decimation keep column min/max; hover per series and band bounds; nested begin refused; series past the pool counted; same inputs same geometry; 0 allocations over 100 steady frames per scene |
+
+`tests/probe/red_proof_charts.sh` runs ten source mutations against it (all go red).
 
 ### Live widgets
 

@@ -2,6 +2,9 @@
 
 `include/eli/widgets/eli_plot.h`
 
+For axes, ticks, legends, several series, bands, deltas or log scales, use
+[Charts](charts.md); these widgets stay the Dear ImGui sparkline API.
+
 Immediate-mode data-plotting widgets for rendering float arrays as line graphs
 or vertical bar histograms inside a framed widget region. Both line and histogram
 modes support automatic scale detection, explicit scale bounds, a centred overlay
@@ -206,7 +209,10 @@ Colors must be non-zero (non-transparent) for geometry to be emitted. Call
   persistent scratch buffer that grows (through `eli_mem_realloc`) to the
   largest `values_count` seen; steady-state frames allocate nothing. The buffer
   is released by `eli_plot_shutdown` when the context is destroyed.
-- **Auto-scale walk**: `eli_plot__compute_scale` performs a single O(N) walk
+- **Shared mapping**: the range walk and y mapping are
+  `eli_chart_scale_find_range_f` / `eli_chart_scale_value_to_y_f` in
+  `chart/eli_chart_scale.h`, used by both widgets.
+- **Auto-scale walk**: `eli_chart_scale_find_range_f` performs a single O(N) walk
   over all samples using the getter. Auto-scale is only computed when at least
   one of the two bounds is `ELI_PLOT_SCALE_AUTO`.
 - **Circular access**: all sample reads go through
