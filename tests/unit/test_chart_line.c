@@ -163,18 +163,19 @@ ELI_TEST(scale_floor_log10_is_exact_at_powers) {
 
 ELI_TEST(scale_linear_fit_and_ticks) {
     double lo = 0, hi = 0;
-    eli_chart_scale_fit_linear(2.41, 3.18, 5, false, &lo, &hi);
-    ELI_ASSERT_FLT_NEAR(lo, 2.4, 1e-12);
-    ELI_ASSERT_FLT_NEAR(hi, 3.2, 1e-12);
+    eli_chart_scale_fit_linear(2.4, 3.2, false, &lo, &hi);
+    ELI_ASSERT_FLT_NEAR(lo, 2.36, 1e-12);          /* 5% margin each side */
+    ELI_ASSERT_FLT_NEAR(hi, 3.24, 1e-12);
     eli_chart_ticks t;
     eli_chart_scale_ticks_linear(lo, hi, 5, &t);
-    ELI_ASSERT_EQ(t.count, 5);
+    ELI_ASSERT_EQ(t.count, 5);                     /* step 0.2 inside the margin */
     ELI_ASSERT_EQ(t.decimals, 1);
     ELI_ASSERT_FLT_NEAR(t.value[0], 2.4, 1e-12);
     ELI_ASSERT_FLT_NEAR(t.value[4], 3.2, 1e-12);
-    eli_chart_scale_fit_linear(3.0, 7.0, 5, true, &lo, &hi);
-    ELI_ASSERT_FLT_NEAR(lo, 0.0, 1e-12);
-    eli_chart_scale_fit_linear(5.0, 5.0, 5, false, &lo, &hi);
+    eli_chart_scale_fit_linear(3.0, 7.0, true, &lo, &hi);
+    ELI_ASSERT_FLT_NEAR(lo, 0.0, 0.0);             /* pinned at zero, no margin */
+    ELI_ASSERT_FLT_NEAR(hi, 7.35, 1e-12);
+    eli_chart_scale_fit_linear(5.0, 5.0, false, &lo, &hi);
     ELI_ASSERT_LT(lo, 5.0);
     ELI_ASSERT_GT(hi, 5.0);
 }
@@ -213,14 +214,14 @@ ELI_TEST(scale_tick_labels) {
     ELI_ASSERT_STR_EQ(buf, "3.4M");
 }
 
-ELI_TEST(chart_fits_x_to_data_and_y_to_whole_ticks) {
+ELI_TEST(chart_fits_x_to_data_and_y_with_margin) {
     eli_context *ctx = render_scene(SCENE_LINES);
     eli_chart_info info;
     ELI_ASSERT_TRUE(eli_chart_get_info(&info));
     ELI_ASSERT_FLT_NEAR(info.x_min, 0.0, 0.0);
     ELI_ASSERT_FLT_NEAR(info.x_max, 900.0, 0.0);
-    ELI_ASSERT_FLT_NEAR(info.y_min, 2.6, 1e-9);   /* data 2.60..3.20, step 0.1 */
-    ELI_ASSERT_FLT_NEAR(info.y_max, 3.2, 1e-9);
+    ELI_ASSERT_FLT_NEAR(info.y_min, 2.57, 1e-9);  /* data 2.60..3.20, 5% margin */
+    ELI_ASSERT_FLT_NEAR(info.y_max, 3.23, 1e-9);
     ELI_ASSERT_GE(info.y_ticks.count, 3);
     ELI_ASSERT_GT(info.plot.x, info.frame.x);
     ELI_ASSERT_LT(info.plot.y + info.plot.h, info.frame.y + info.frame.h);

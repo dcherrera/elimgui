@@ -30,7 +30,9 @@
 typedef enum {
     ELI_CHART__LINE  = 0,  /* polyline of (x, y)                    */
     ELI_CHART__BAND  = 1,  /* lo..hi quads, then the y line          */
-    ELI_CHART__DELTA = 2   /* polyline of y vs a reference           */
+    ELI_CHART__DELTA = 2,  /* polyline of y vs a reference           */
+    ELI_CHART__BARS  = 3,  /* one bar per category, error whiskers   */
+    ELI_CHART__BOX   = 4   /* box (or strip) per category            */
 } eli_chart__kind;
 
 /** One recorded series. Every pointer is the caller's, borrowed until end. */
@@ -39,7 +41,9 @@ typedef struct eli_chart__series {
     const char *label;
     const double *xs;                   /* NULL = 0..count-1          */
     const double *ys;                   /* or getter                  */
-    const double *lo, *hi;              /* band bounds                */
+    const double *lo, *hi;              /* band bounds / bar error bounds */
+    const int *group_counts;            /* box: samples per category  */
+    int slot;                           /* bars / boxes: position in the group */
     double (*getter)(void *data, int idx);
     void *getter_data;
     const double *ref_xs, *ref_ys;      /* delta reference            */
@@ -80,6 +84,9 @@ typedef struct eli_chart__state {
     int palette_next;
     eli_chart__ref refs[ELI_CHART_MAX_REFS];
     int ref_count;
+    const char *const *categories;      /* names, borrowed until end   */
+    int category_count;
+    int slot_count;                     /* bar + box series sharing a category */
     eli_chart_info info;
     eli_chart_hover hover;
 } eli_chart__state;
@@ -89,6 +96,10 @@ ELI_GLOBAL(eli_chart__state, g_eli_chart, {0});
 /* Point scratch, grown on demand and reused every frame (eli_chart_shutdown frees). */
 ELI_GLOBAL(eli_vec2 *, g_eli_chart_pts, NULL);
 ELI_GLOBAL(int, g_eli_chart_pts_cap, 0);
+
+/* Value scratch (box statistics sort a copy of each category), same lifetime. */
+ELI_GLOBAL(double *, g_eli_chart_vals, NULL);
+ELI_GLOBAL(int, g_eli_chart_vals_cap, 0);
 
 /* Legend hidden bits when the app set no state storage (as trees do). */
 ELI_GLOBAL(eli_storage, g_eli_chart_fallback_storage, {0});
@@ -114,6 +125,9 @@ static inline eli_storage *eli_chart__storage(void)
 static inline void eli_chart_shutdown(void)
 {
     eli_storage_clear(&g_eli_chart_fallback_storage);
+    eli_mem_free(g_eli_chart_vals);
+    g_eli_chart_vals = NULL;
+    g_eli_chart_vals_cap = 0;
     eli_mem_free(g_eli_chart_pts);
     g_eli_chart_pts = NULL;
     g_eli_chart_pts_cap = 0;
@@ -139,6 +153,38 @@ static inline eli_vec2 *eli_chart__scratch(int n)
         g_eli_chart_pts_cap = cap;
     }
     return g_eli_chart_pts;
+}
+
+/** Value scratch for at least n doubles, or NULL when the allocator refuses. */
+static inline double *eli_chart__scratch_values(int n)
+{
+    if (n > g_eli_chart_vals_cap) {
+        int cap = n + n / 2 + 16;
+        double *grown = (double *)eli_mem_realloc(
+            g_eli_chart_vals, (size_t)g_eli_chart_vals_cap * sizeof(*grown),
+            (size_t)cap * sizeof(*grown));
+        if (grown == NULL)
+            return NULL;
+        g_eli_chart_vals = grown;
+        g_eli_chart_vals_cap = cap;
+    }
+    return g_eli_chart_vals;
+}
+
+/** Running min/max of one axis. */
+typedef struct eli_chart__extent {
+    double lo, hi;
+    bool any;
+} eli_chart__extent;
+
+/** Widen an extent by v when v is finite (and positive on a log axis). */
+static inline void eli_chart__extent_add(eli_chart__extent *e, double v, bool log_axis)
+{
+    if (!isfinite(v) || (log_axis && !(v > 0.0)))
+        return;
+    if (!e->any || v < e->lo) e->lo = v;
+    if (!e->any || v > e->hi) e->hi = v;
+    e->any = true;
 }
 
 /* ---------------------------------------------------------------------------
