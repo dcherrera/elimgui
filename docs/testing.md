@@ -254,7 +254,7 @@ current suite/test counts (62 suites, 337 tests total as of Phase 32).
 | `test_style_stack` | 6 | `eli_push/pop_style_color`, `eli_push/pop_style_var`, `eli_push/pop_item_flag` |
 | `test_style_utils` | 7 | `eli_get_color_u32`, `eli_get_style_color_name`, HSV↔RGB conversions |
 | `test_mem` | 8 | Default allocator, custom allocator override, `eli_mem_alloc`/`eli_mem_free` |
-| `test_mem_coverage` | 12 | libc allocator redefined to catch bypasses: every category (context, font, windows, storage, draw list, table, tab bar, plot, chart, docking, overlays, drag-drop, logging, settings) allocates through the seam; destroy returns every block |
+| `test_mem_coverage` | 13 | libc allocator redefined to catch bypasses: every category (context, font, windows, storage, draw list, table, tab bar, plot, chart, diagram, docking, overlays, drag-drop, logging, settings) allocates through the seam; destroy returns every block |
 
 ### Font system
 
@@ -277,6 +277,14 @@ current suite/test counts (62 suites, 337 tests total as of Phase 32).
 | `test_chart_scatter_heatmap` | 13 | Goldens (scatter, sized + labelled scatter, sequential heatmap, diverging heatmap with a NaN cell); colour-map stops and contrast text; diverging range symmetric; point hover within reach; cell hover; a 20k-point cloud thinned to one marker per cell; a 300x400 grid merged under the cell cap; block extreme value; legend takes the emptiest corner; 0 allocations at steady state |
 
 `tests/probe/red_proof_charts.sh` runs 24 source mutations against them (all go red).
+
+### Diagrams
+
+| Suite | Tests | What is covered |
+|-------|-------|-----------------|
+| `test_diagram_flowchart` | 19 | Every node shape and edge form, quotes, comments, `;`, first shape wins; error lines/columns and messages; node/label/text limits; ranks, bends, LR/BT, crossing reduction, no overlap, edges end on outlines; goldens (TD, LR, cycle, shapes, error box); errors and hovered node through the API; cache hit allocates 0, text change re-parses, unused entries freed; 20,000-edit fuzz never crashes and reaches both layout and error paths |
+
+`tests/probe/red_proof_diagram.sh` runs 10 source mutations against it (all go red).
 
 ### Live widgets
 
