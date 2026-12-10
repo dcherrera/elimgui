@@ -60,6 +60,7 @@ include/eli/
 ├── layout/          # cursor, item layout, groups, sizing
 ├── widgets/         # every widget: text, buttons, sliders, inputs, color,
 │                    #   combo, trees, menus, popups, tooltips, tables, tabs, …
+├── chart/           # charts: axes, ticks, legend, hover; lines, bands, deltas
 ├── interaction/     # disabling, clipping, focus
 ├── util/            # list clipper, viewport, settings, logging, memory
 ├── demo/            # demo + debug windows

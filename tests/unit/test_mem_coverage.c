@@ -9,8 +9,8 @@
  * instead of eli_mem_* is counted as a bypass. A tracking allocator installed
  * with eli_set_allocator_functions() records every pointer it hands out, so
  * the tests can also check that each category (context, font atlas, window,
- * storage, draw list, table, tab bar, plot, docking, drag-drop, logging,
- * settings)
+ * storage, draw list, table, tab bar, plot, chart, docking, drag-drop,
+ * logging, settings)
  * allocates through it, and that destroying the context returns every block
  * (no leaks, no block freed by the wrong allocator).
  *
@@ -224,6 +224,21 @@ static void ui_plot(void)
     eli_end();
 }
 
+static void ui_chart(void)
+{
+    static double ys[3000];
+    for (int i = 0; i < 3000; i++)
+        ys[i] = (double)(i % 17);
+    eli_begin("Chart", NULL, 0);
+    if (eli_chart_begin("##chart", eli_make_vec2(300.0f, 200.0f), 0)) {
+        eli_chart_line("a", NULL, ys, 3000, NULL);
+        eli_chart_end();
+    }
+    /* The legend toggle's fallback storage (a click flips it in real use). */
+    eli_storage_set_bool(eli_chart__storage(), 0x00C4A27u, true);
+    eli_end();
+}
+
 static const eli_id AUDIT_DOCK_ID = 0x00A0D0C5u;
 
 static void ui_dock(void)
@@ -334,6 +349,13 @@ ELI_TEST(mem_coverage_plot)
 {
     eli_context *ctx = audit_setup();
     ELI_ASSERT_GT(audit_allocs_during(ui_plot, 3), 0);
+    AUDIT_TEARDOWN_AND_CHECK(ctx);
+}
+
+ELI_TEST(mem_coverage_chart)
+{
+    eli_context *ctx = audit_setup();
+    ELI_ASSERT_GT(audit_allocs_during(ui_chart, 3), 0);
     AUDIT_TEARDOWN_AND_CHECK(ctx);
 }
 

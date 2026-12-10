@@ -46,6 +46,38 @@ static inline eli_style *eli_style_colors_resolve_dst(eli_style *dst)
 }
 
 /**
+ * Fill the chart slots (series palette, grid, baseline). The series colours are
+ * the Okabe-Ito colour-blind-safe set; on a dark background the blue, green and
+ * vermillion are lightened, on a light one the yellow is darkened, so every
+ * series reads against the frame.
+ *
+ * @param c      The style's colour table.
+ * @param light  true for a light background.
+ */
+static inline void eli_style_colors__chart(eli_vec4 *c, bool light)
+{
+    c[ELI_COL_CHART_SERIES_0] = eli_make_vec4(0.90f, 0.62f, 0.00f, 1.00f);
+    c[ELI_COL_CHART_SERIES_1] = eli_make_vec4(0.34f, 0.71f, 0.91f, 1.00f);
+    c[ELI_COL_CHART_SERIES_6] = eli_make_vec4(0.80f, 0.47f, 0.65f, 1.00f);
+    c[ELI_COL_CHART_SERIES_7] = eli_make_vec4(0.60f, 0.60f, 0.60f, 1.00f);
+    if (light) {
+        c[ELI_COL_CHART_SERIES_2] = eli_make_vec4(0.00f, 0.62f, 0.45f, 1.00f);
+        c[ELI_COL_CHART_SERIES_3] = eli_make_vec4(0.75f, 0.68f, 0.05f, 1.00f);
+        c[ELI_COL_CHART_SERIES_4] = eli_make_vec4(0.00f, 0.45f, 0.70f, 1.00f);
+        c[ELI_COL_CHART_SERIES_5] = eli_make_vec4(0.84f, 0.37f, 0.00f, 1.00f);
+        c[ELI_COL_CHART_GRID]     = eli_make_vec4(0.00f, 0.00f, 0.00f, 0.10f);
+        c[ELI_COL_CHART_BASELINE] = eli_make_vec4(0.10f, 0.10f, 0.10f, 1.00f);
+    } else {
+        c[ELI_COL_CHART_SERIES_2] = eli_make_vec4(0.20f, 0.75f, 0.58f, 1.00f);
+        c[ELI_COL_CHART_SERIES_3] = eli_make_vec4(0.94f, 0.89f, 0.26f, 1.00f);
+        c[ELI_COL_CHART_SERIES_4] = eli_make_vec4(0.25f, 0.58f, 0.85f, 1.00f);
+        c[ELI_COL_CHART_SERIES_5] = eli_make_vec4(0.95f, 0.47f, 0.20f, 1.00f);
+        c[ELI_COL_CHART_GRID]     = eli_make_vec4(1.00f, 1.00f, 1.00f, 0.10f);
+        c[ELI_COL_CHART_BASELINE] = eli_make_vec4(0.90f, 0.90f, 0.90f, 1.00f);
+    }
+}
+
+/**
  * Apply the default dark theme to a style's color table.
  *
  * @param dst  Style to write into, or NULL to use the current context's style.
@@ -116,6 +148,7 @@ static inline void eli_style_colors_dark(eli_style *dst)
     c[ELI_COL_NAV_WINDOWING_HIGHLIGHT] = eli_make_vec4(1.00f, 1.00f, 1.00f, 0.70f);
     c[ELI_COL_NAV_WINDOWING_DIM_BG]   = eli_make_vec4(0.80f, 0.80f, 0.80f, 0.20f);
     c[ELI_COL_MODAL_WINDOW_DIM_BG]    = eli_make_vec4(0.80f, 0.80f, 0.80f, 0.35f);
+    eli_style_colors__chart(c, false);
 }
 
 /**
@@ -189,6 +222,7 @@ static inline void eli_style_colors_light(eli_style *dst)
     c[ELI_COL_NAV_WINDOWING_HIGHLIGHT] = eli_make_vec4(0.70f, 0.70f, 0.70f, 0.70f);
     c[ELI_COL_NAV_WINDOWING_DIM_BG]   = eli_make_vec4(0.20f, 0.20f, 0.20f, 0.20f);
     c[ELI_COL_MODAL_WINDOW_DIM_BG]    = eli_make_vec4(0.20f, 0.20f, 0.20f, 0.35f);
+    eli_style_colors__chart(c, true);
 }
 
 /**
@@ -262,6 +296,7 @@ static inline void eli_style_colors_classic(eli_style *dst)
     c[ELI_COL_NAV_WINDOWING_HIGHLIGHT] = eli_make_vec4(1.00f, 1.00f, 1.00f, 0.70f);
     c[ELI_COL_NAV_WINDOWING_DIM_BG]   = eli_make_vec4(0.80f, 0.80f, 0.80f, 0.20f);
     c[ELI_COL_MODAL_WINDOW_DIM_BG]    = eli_make_vec4(0.20f, 0.20f, 0.20f, 0.35f);
+    eli_style_colors__chart(c, false);
 }
 
 #endif /* ELI_STYLE_ELI_STYLE_COLORS_H */

@@ -15,13 +15,13 @@ All elimgui code that needs heap memory calls `eli_mem_alloc()` / `eli_mem_callo
 `eli_mem_realloc()` / `eli_mem_free()` rather than libc directly, so a single call to
 `eli_set_allocator_functions()` redirects the entire library: context, font atlas
 (including stb_truetype's scratch), windows, draw lists, storage, tables, tab bars,
-plots, docking, settings, logging, clipboard and drag-drop.
+plots, charts, docking, settings, logging, clipboard and drag-drop.
 
 Allocations are not absent; they are amortized. Buffers grow geometrically while the
 UI grows (new windows, longer text, more vertices) and are reused after, so
 steady-state frames allocate nothing. Everything is returned to the allocator when
 the context is destroyed (module-level buffers such as the table/tab pools, plot
-scratch, settings store and log buffer are released by the context's shutdown hooks).
+and chart scratch, settings store and log buffer are released by the context's shutdown hooks).
 
 ### Giving memory back
 

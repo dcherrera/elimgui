@@ -1,0 +1,174 @@
+# Charts
+
+`include/eli/chart/` (`#include <eli/chart/eli_chart.h>`, or the umbrella header)
+
+Charts with axes, nice ticks, a legend and a hover tooltip, for data that needs
+more than `eli_plot_lines` (see [Plotting](plotting.md), which stays the Dear
+ImGui sparkline API). This document covers the chart core and line charts: plain
+lines, min-max bands, deltas to a reference, reference lines, and log axes.
+
+---
+
+## Model
+
+```c
+eli_chart_line_style base = { ELI_CHART_SERIES_BASELINE, 0, 0.0f };
+if (eli_chart_begin("##loss", eli_make_vec2(0, 240), ELI_CHART_NONE)) {
+    eli_chart_axes("step", "val_bpb", ELI_CHART_AXIS_NONE, ELI_CHART_AXIS_LOG);
+    eli_chart_line("baseline", steps, base_y, n, &base);
+    eli_chart_line_band("lever", steps, mean, lo, hi, n, NULL);
+    eli_chart_hline(2.5, "target");
+    eli_chart_end();
+}
+```
+
+- `eli_chart_begin` reserves the item at the cursor and returns false when it is
+  clipped, the window skips items, or a chart is already open (no nesting). Only
+  call `eli_chart_end` when it returned true.
+- Series calls **record** a descriptor. They copy no samples: the arrays (and a
+  getter's `data`) must stay valid until `eli_chart_end`.
+- `eli_chart_end` fits the domains over every visible series, lays out the axes,
+  and draws. The first frame is already fitted (no one-frame lag), and the output
+  is a function of the inputs, the legend's hidden bits and the mouse only.
+- Values are `double`. Non-finite samples (NaN, ±inf) are gaps.
+- Samples should be in increasing x.
+
+### Sizing and layout
+
+`size` follows `eli_calc_item_size`: a 0 component takes the item width or 12
+text lines. Inside the item, the plot rect leaves room for the y tick labels
+(left), the x tick labels and caption (bottom), the y caption (top) and, with
+`ELI_CHART_LEGEND_OUTSIDE`, the legend (right).
+
+---
+
+## API
+
+| Function | Purpose |
+|---|---|
+| `bool eli_chart_begin(label, size, flags)` | Open a chart at the cursor. |
+| `void eli_chart_end(void)` | Fit, lay out, draw; update hover and legend. |
+| `void eli_chart_axes(x_label, y_label, x_flags, y_flags)` | Captions (NULL/"" = none) and axis flags. |
+| `void eli_chart_set_x_domain(lo, hi)` / `eli_chart_set_y_domain(lo, hi)` | Fix a domain instead of fitting it. |
+| `void eli_chart_line(label, xs, ys, count, style)` | Line; `xs` NULL = 0..count-1. |
+| `void eli_chart_line_fn(label, xs, getter, data, count, style)` | Line with y from `getter(data, i)`. |
+| `void eli_chart_line_band(label, xs, mean, lo, hi, count, style)` | lo..hi band, then the mean line (`mean` may be NULL). |
+| `void eli_chart_line_delta(label, xs, ys, count, ref_xs, ref_ys, ref_count, mode, style)` | `y - ref(x)` or `y / ref(x)`. |
+| `void eli_chart_hline(y, label)` / `eli_chart_vline(x, label)` | Dashed reference line, optional label. |
+| `bool eli_chart_get_info(eli_chart_info *out)` | Plot rect, domains, ticks, points drawn per series, hidden bits. |
+| `bool eli_chart_get_hover(eli_chart_hover *out)` | Per series, the sample nearest the pointer's x. |
+
+`label` is the legend text; `##` hides the rest of it, and the whole label keys
+the series' legend toggle.
+
+### Flags
+
+| `eli_chart_flags` | |
+|---|---|
+| `ELI_CHART_NO_LEGEND` | No legend. |
+| `ELI_CHART_NO_TOOLTIP` | Hover highlight only. |
+| `ELI_CHART_NO_GRID` | No grid lines. |
+| `ELI_CHART_NO_FRAME` | No plot background. |
+| `ELI_CHART_LEGEND_OUTSIDE` | Legend right of the plot instead of inside its top-right corner. |
+
+| `eli_chart_axis_flags` | |
+|---|---|
+| `ELI_CHART_AXIS_LOG` | Base-10 log scale; non-positive values are skipped. |
+| `ELI_CHART_AXIS_INVERT` | High values left / at the bottom. |
+| `ELI_CHART_AXIS_NO_TICKS` | No tick labels or grid on this axis. |
+| `ELI_CHART_AXIS_INCLUDE_ZERO` | The fitted domain reaches 0 (linear). |
+| `ELI_CHART_AXIS_SI` | Labels >= 10^4 as `12k`, `3.4M`, `1G`. |
+
+| `eli_chart_series_flags` (in `eli_chart_line_style.flags`) | |
+|---|---|
+| `ELI_CHART_SERIES_BASELINE` | Neutral ink (`ELI_COL_CHART_BASELINE`), 2 px. Takes no palette slot. |
+| `ELI_CHART_SERIES_DASHED` | Dashed stroke. |
+| `ELI_CHART_SERIES_MARKERS` | A 4 px square on every drawn point. |
+| `ELI_CHART_SERIES_NO_LEGEND` | Not listed in the legend. |
+
+`eli_chart_line_style` is `{ flags, color, thickness }`; pass NULL, or 0 for
+`color` / `thickness`, for the defaults (palette colour in series order, 1.5 px).
+
+---
+
+## Scales and ticks
+
+- **Fitting.** y widens to whole "nice" ticks (1, 2, 5 × 10^k, about one per 40
+  px). x keeps the data range exactly (about one tick per 80 px), unless it is a
+  single value or `INCLUDE_ZERO` is set. A degenerate range widens by ±0.5.
+- **Log.** The domain is the data range padded by 2% of its log span. Under one
+  decade the ticks are linear nice values; up to two decades 1, 2 and 5 × 10^k;
+  beyond, whole decades thinned to about the target count. Minor grid lines at
+  1..9 × 10^k up to three decades. Decade ticks use whole exponents and an exact
+  power-of-ten table, never a log/pow round trip.
+- **Labels.** Linear labels use the decimals of the tick step (`2.4`, `2.6`); log
+  labels outside 1e-3..1e4 print as `1e5`.
+
+## Bands, deltas, reference lines
+
+- A band step is valid when lo and hi are finite and lo <= hi (and positive on a
+  log axis). Consecutive valid steps are joined by a filled quad in the series
+  colour at alpha `ELI_CHART_FILL_ALPHA` (0.22); the mean line is drawn on top.
+- A delta interpolates the reference linearly over its x (`ref_xs` increasing).
+  Outside the reference range, or where `ref(x)` is 0 for a ratio, it has a gap.
+- Reference lines are dashed in `ELI_COL_TEXT_DISABLED` and count toward the
+  fitted domain. At most `ELI_CHART_MAX_REFS` (16) per chart.
+
+## Legend, hover, tooltip
+
+- The legend lists every series not flagged `NO_LEGEND`. Clicking a row hides or
+  shows that series from the next frame: the bit lives in the context's state
+  storage (`eli_set_state_storage`) or, when the app set none, in a chart
+  fallback storage. Nothing is saved to disk. Hidden series are left out of the
+  fitted domain and the hover.
+- With the pointer over the plot, each visible series reports the sample whose x
+  is nearest the pointer. The chart draws a crosshair and a mark per series and,
+  unless `NO_TOOLTIP`, a tooltip window: `x`, then `label value` (and `[lo, hi]`
+  for a band) in the series colour. `eli_chart_get_hover` returns the same data.
+- The chart is one item (`eli_button_behavior`), so clicking it does not move the
+  window.
+
+## Decimation and limits
+
+- A run of more than `2 × plot width + 2` points keeps, per pixel column, the
+  points with the column's min and max y (plus the run's first and last point).
+  The drawn shape is exact at that resolution. A long band keeps one step per
+  column spanning the column's extent.
+- `ELI_CHART_MAX_SERIES` (32, overridable) series per chart; more are ignored and
+  counted in `eli_chart_info.dropped_series`.
+
+## Colours
+
+| Slot | Use |
+|---|---|
+| `ELI_COL_CHART_SERIES_0..7` | Series colours in record order (the Okabe-Ito colour-blind-safe set; adjusted per theme). |
+| `ELI_COL_CHART_BASELINE` | Baseline series. |
+| `ELI_COL_CHART_GRID` | Grid (minor lines at half alpha). |
+| `ELI_COL_FRAME_BG` | Plot background. |
+| `ELI_COL_BORDER` | Plot border. |
+| `ELI_COL_TEXT_DISABLED` | Tick labels, reference lines, crosshair. |
+| `ELI_COL_TEXT` | Captions, legend text. |
+| `ELI_COL_WINDOW_BG` | Legend background (85% alpha). |
+
+## Memory
+
+Series descriptors live in a fixed pool (no heap). One point scratch buffer
+grows through `eli_mem_realloc` to the largest series drawn and is reused every
+frame; it and the fallback legend storage are freed by `eli_chart_shutdown()`
+from the widget shutdown hook. Steady-state frames allocate nothing.
+
+## Geometry
+
+Non-AA and deterministic, like every elimgui primitive: plot background (4 vtx),
+one line per grid tick, glyph quads per label, one polyline per finite run
+(2 vertices per point), one quad per band step, a dashed path per reference line,
+a rect per legend swatch.
+
+## Tests
+
+`tests/unit/test_chart_line.c`: golden draw-list traces in `tests/goldens/chart_line/`
+(see [Testing](testing.md#golden-traces)), tick and domain values, decimation
+bounds, legend toggle, hover, limits, determinism, and zero allocations over 100
+steady frames per scene. `tests/probe/red_proof_charts.sh` applies ten mutations
+that must each turn the suite red. `tests/probe/chart_snapshot.sh` renders a
+gallery to PNG (software rasteriser, no window) for looking at the output.
