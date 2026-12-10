@@ -1,0 +1,40 @@
+#!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 David (Corey) Herrera
+#
+# red_proof_diagram.sh — diagram mutations, each through red_proof.sh (binaries
+# deleted, rebuilt, run, file restored). Every line must go red.
+#
+# Usage: tests/probe/red_proof_diagram.sh
+# Exit status: 0 when every mutation went red.
+
+set -uo pipefail
+P="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/red_proof.sh"
+fails=0
+run() {
+    echo "== $1"
+    "${P}" "$2" "$3" "$4" || fails=$((fails + 1))
+}
+D=include/eli/diagram
+run "cycles not broken" ${D}/eli_diagram_flowchart_layout.h \
+    's/rev\[e\] = \(v == u\) \? 2 : \(color\[v\] == 1 \? 1 : 0\);/rev[e] = (v == u) ? 2 : 0;/' diagram
+run "no barycenter sweeps" ${D}/eli_diagram_flowchart_layout.h \
+    's/#define ELI_DIAGRAM_SWEEPS 8/#define ELI_DIAGRAM_SWEEPS 0/' diagram
+run "edge ends not clipped to the target" ${D}/eli_diagram_flowchart_layout.h \
+    's/pts\[c - 1\] = eli_diagram__clip_to_node\(&ln\[ed->to\], shape_to, pts\[c - 2\]\);//' diagram
+run "label scan runs past the statement" ${D}/eli_diagram_lex.h \
+    's/while \(q \+ n <= lx->stmt_end && memcmp/while (q + n <= lx->len \&\& memcmp/; s/if \(q \+ n > lx->stmt_end\) \{/if (q + n > lx->len) {/' diagram
+run "error columns off by one" ${D}/eli_diagram_lex.h \
+    's/: at - lx->line_start\) \+ 1;/: at - lx->line_start) + 0;/' diagram
+run "node limit not enforced" ${D}/eli_diagram_flowchart_parse.h \
+    's/if \(f->nodes\.count >= ELI_DIAGRAM_MAX_NODES\) \{/if (0) {/' diagram
+run "later shapes override the first" ${D}/eli_diagram_flowchart_parse.h \
+    's/        if \(!n->shaped\) \{/        if (1) {/' diagram
+run "cache never hits" ${D}/eli_diagram_cache.h \
+    's/memcmp\(e->text, text, \(size_t\)len\) == 0\)\n        return false;/memcmp(e->text, text, (size_t)len) == 2)\n        return false;/' diagram
+run "unused entries never freed" ${D}/eli_diagram_cache.h \
+    's/    if \(keep <= 0\)\n        return;/    return;/' diagram
+run "hover ignores the node boxes" ${D}/eli_diagram_flowchart_draw.h \
+    's/fabsf\(p\.x - ln->x\) <= ln->w \* 0\.5f/fabsf(p.x - ln->x) <= 0.0f/' diagram
+echo "red_proof_diagram: ${fails} mutation(s) stayed green"
+[[ ${fails} -eq 0 ]]

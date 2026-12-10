@@ -196,13 +196,36 @@ static void gallery(void)
     eli_end();
 }
 
+static void diagrams(void)
+{
+    static const char *const flow =
+        "graph TD\n"
+        "  A[Run submitted] --> B{Tagged?}\n"
+        "  B -->|yes| C[Scheduler] --> D((Node))\n"
+        "  B -- no --> E[Refused]\n"
+        "  D -.-> F([Ingest]) ==> G[[Assay store]]\n"
+        "  G --> H(Research view)\n"
+        "  F --> C\n";
+    static const char *const lr =
+        "flowchart LR\n  a[Mac] <--> b[bank-1] & c[bank-2]\n  b --> d[(G5)]\n";
+    static const char *const bad =
+        "graph TD\n  A --> \n  B -> C\n  subgraph x\n";
+    eli_set_next_window_pos(eli_make_vec2(0, 0), 0, eli_make_vec2(0, 0));
+    eli_set_next_window_size(eli_make_vec2(W, H), 0);
+    eli_begin("Diagrams", NULL, ELI_WINDOW_NO_DECORATION | ELI_WINDOW_NO_SAVED_SETTINGS);
+    eli_diagram("##flow", flow, eli_make_vec2(0, 0));
+    eli_diagram("##lr", lr, eli_make_vec2(0, 0));
+    eli_diagram("##bad", bad, eli_make_vec2(0, 0));
+    eli_end();
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
-        fprintf(stderr, "usage: chart_snapshot <out.ppm> [dark|light] [mx my]\n");
+        fprintf(stderr, "usage: chart_snapshot <out.ppm> [dark|light][-diagrams] [mx my]\n");
         return 2;
     }
-    bool light = argc > 2 && strcmp(argv[2], "light") == 0;
+    bool light = argc > 2 && strstr(argv[2], "light") != NULL;
     eli_context *ctx = eli_create_context();
     ctx->io.display_size = eli_make_vec2(W, H);
     if (light) eli_style_colors_light(NULL); else eli_style_colors_dark(NULL);
@@ -218,7 +241,10 @@ int main(int argc, char **argv)
     for (int i = 0; i < 3; i++) {
         ctx->io.delta_time = 1.0f / 60.0f;
         eli_frame_begin();
-        gallery();
+        if (argc > 2 && strstr(argv[2], "diagram"))
+            diagrams();
+        else
+            gallery();
         eli_frame_end();
     }
     unsigned char bg = light ? 240 : 30;

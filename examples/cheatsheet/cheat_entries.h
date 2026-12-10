@@ -37,6 +37,7 @@
 #include "entries/render_layout.h"
 #include "entries/render_dragdrop_media.h"
 #include "entries/render_charts.h"
+#include "entries/render_diagrams.h"
 #include "entries/render_windows_dock.h"
 
 /* The flat entry table, concatenated from each category's row fragment. Keep the
@@ -51,6 +52,7 @@ static const cheat_entry cheat_all_entries[] = {
 #include "entries/rows_layout.h"
 #include "entries/rows_dragdrop_media.h"
 #include "entries/rows_charts.h"
+#include "entries/rows_diagrams.h"
 #include "entries/rows_windows_dock.h"
 };
 
