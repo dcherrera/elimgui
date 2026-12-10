@@ -6,7 +6,7 @@ Charts with axes, nice ticks, a legend and a hover tooltip, for data that needs
 more than `eli_plot_lines` (see [Plotting](plotting.md), which stays the Dear
 ImGui sparkline API). This document covers the chart core, line charts (plain
 lines, min-max bands, deltas to a reference, reference lines, log axes), bar
-charts with error whiskers, and box / strip plots.
+charts with error whiskers, box / strip plots, scatter plots and heatmaps.
 
 ---
 
@@ -59,6 +59,10 @@ text lines. Inside the item, the plot rect leaves room for the y tick labels
 | `void eli_chart_set_categories(names, count)` | Name the bar / box categories. |
 | `void eli_chart_bars(label, values, err_lo, err_hi, count, style)` | One bar per category, optional error whisker. |
 | `void eli_chart_box(label, samples, counts, groups, style)` | Box (or strip) per category. |
+| `void eli_chart_scatter(label, xs, ys, count, style)` | A marker per point. |
+| `void eli_chart_scatter_ex(label, xs, ys, sizes, point_labels, count, style)` | Per-point size (px) and text. |
+| `void eli_chart_heatmap(label, values, rows, cols, row_names, col_names, map, center)` | Coloured grid with a colour bar. |
+| `eli_col32 eli_chart_colormap_sample(map, t)` | A colour map's colour at t in [0, 1]. |
 | `bool eli_chart_get_info(eli_chart_info *out)` | Plot rect, domains, ticks, points drawn per series, hidden bits. |
 | `bool eli_chart_get_hover(eli_chart_hover *out)` | Per series, the sample nearest the pointer's x. |
 
@@ -144,9 +148,44 @@ the series' legend toggle.
 - **Strip** (`ELI_CHART_SERIES_STRIP`). Every sample is a 3 px point, spread
   across the slot by a hash of (series, index), so the spread never changes.
 
+## Scatter
+
+- A square marker per point (5 px, or `sizes[i]` clamped to 2..40 px) in the
+  series colour. Points with a non-finite coordinate are skipped. Both axes get
+  the 5% margin in a chart with scatter series.
+- More than `ELI_CHART_SCATTER_DEDUPE` (1024) equal-size points keep the first
+  point of each 5 px cell (a bitset in the point scratch), so a dense cloud
+  draws at most one marker per cell.
+- `point_labels` (first 64 points) are drawn right of the marker, or left at the
+  plot's right edge; a label that would overlap an earlier one is skipped.
+- Hover picks the nearest point within `ELI_CHART_SCATTER_HOVER` (8 px).
+
+## Heatmap
+
+- `values[r * cols + c]` is row *r* (from the top), column *c*. Names label rows
+  (left) and columns (bottom), thinned when they would overlap; NULL = indices.
+  One heatmap per chart: the first visible one sets both axes. It takes no legend
+  row or palette slot.
+- Colours: `ELI_CHART_MAP_SEQUENTIAL` (9 viridis stops, data min to max) or
+  `ELI_CHART_MAP_DIVERGING` (9 blue–white–red stops, symmetric around `center`:
+  0 for differences, 1 for ratios). Interpolation is integer per channel, so
+  colours are identical on every platform.
+- A cell at least 28 × 14 px shows its value (`%.3g`) in black or white,
+  whichever reads on it. A non-finite cell is drawn in `ELI_COL_FRAME_BG` with a
+  diagonal stroke.
+- Grids finer than the plot, or with more than `ELI_CHART_HEATMAP_MAX_CELLS`
+  (8,192) cells, merge into blocks showing their most extreme value (largest, or
+  furthest from the centre); hover still reads the exact cell.
+- A colour bar right of the plot shows the map with 3–5 ticks.
+- Hover outlines the cell; the tooltip shows `row / column` and the value
+  (`hover.row`, `hover.col`).
+
 ## Legend, hover, tooltip
 
-- The legend lists every series not flagged `NO_LEGEND`. Clicking a row hides or
+- The legend lists every series not flagged `NO_LEGEND`. Inside the plot it takes
+  the corner (top-right, top-left, bottom-right, bottom-left, in that order) that
+  covers the fewest drawn points (bars by area); `eli_chart_info.legend` is its
+  rect. Clicking a row hides or
   shows that series from the next frame: the bit lives in the context's state
   storage (`eli_set_state_storage`) or, when the app set none, in a chart
   fallback storage. Nothing is saved to disk. Hidden series are left out of the
@@ -196,15 +235,18 @@ Steady-state frames allocate nothing.
 Non-AA and deterministic, like every elimgui primitive: plot background (4 vtx),
 one line per grid tick, glyph quads per label, one polyline per finite run
 (2 vertices per point), one quad per band step, a dashed path per reference line,
-a rect per legend swatch, a rect per bar plus three lines per error whisker, and
-per box a fill, an outline, the median line, two whiskers and a rect per outlier.
+a rect per legend swatch, a rect per bar plus three lines per error whisker, per
+box a fill, an outline, the median line, two whiskers and a rect per outlier, a
+rect per scatter marker, and a rect per heatmap cell (plus its text) and eight
+gradient rects for the colour bar.
 
 ## Tests
 
-`tests/unit/test_chart_line.c` and `test_chart_bars.c`: golden draw-list traces in
-`tests/goldens/chart_line/` and `chart_bars/` (see [Testing](testing.md#golden-traces)),
-tick and domain values, decimation bounds, quartiles against hand values, legend
-toggle, hover (samples and categories), limits, determinism, and zero allocations
-over 100 steady frames per scene. `tests/probe/red_proof_charts.sh` applies 17
+`tests/unit/test_chart_line.c`, `test_chart_bars.c` and `test_chart_scatter_heatmap.c`:
+golden draw-list traces in `tests/goldens/chart_*/` (see [Testing](testing.md#golden-traces)),
+tick and domain values, decimation bounds, quartiles against hand values, colour
+map stops, legend toggle and corner, hover (samples, categories, points, cells),
+cloud thinning and grid merging, limits, determinism, and zero allocations over
+100 steady frames per scene. `tests/probe/red_proof_charts.sh` applies 24
 mutations that must each turn the suites red. `tests/probe/chart_snapshot.sh` renders a
 gallery to PNG (software rasteriser, no window) for looking at the output.
