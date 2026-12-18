@@ -311,6 +311,16 @@ static inline const char *eli_get_style_color_name(eli_col idx)
     case ELI_COL_NAV_WINDOWING_HIGHLIGHT:     return "NavWindowingHighlight";
     case ELI_COL_NAV_WINDOWING_DIM_BG:        return "NavWindowingDimBg";
     case ELI_COL_MODAL_WINDOW_DIM_BG:         return "ModalWindowDimBg";
+    case ELI_COL_CHART_SERIES_0:              return "ChartSeries0";
+    case ELI_COL_CHART_SERIES_1:              return "ChartSeries1";
+    case ELI_COL_CHART_SERIES_2:              return "ChartSeries2";
+    case ELI_COL_CHART_SERIES_3:              return "ChartSeries3";
+    case ELI_COL_CHART_SERIES_4:              return "ChartSeries4";
+    case ELI_COL_CHART_SERIES_5:              return "ChartSeries5";
+    case ELI_COL_CHART_SERIES_6:              return "ChartSeries6";
+    case ELI_COL_CHART_SERIES_7:              return "ChartSeries7";
+    case ELI_COL_CHART_GRID:                  return "ChartGrid";
+    case ELI_COL_CHART_BASELINE:              return "ChartBaseline";
     default:                                  return "Unknown";
     }
 }
