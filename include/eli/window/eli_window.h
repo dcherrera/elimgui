@@ -416,6 +416,18 @@ static inline bool eli_begin_ex(const char *name, eli_id id, bool *p_open,
         win->draw_list.tex_uv_white_pixel = ctx->font->container_atlas->tex_uv_white_pixel;
         eli_draw_list_push_texture_id(&win->draw_list, ctx->font->container_atlas->tex_id);
     }
+    /* A child is clipped by its parent where it is begun (Dear ImGui's host clip rect): its
+     * background, scrollbars and contents draw nothing past the parent, and its clip_rect (item
+     * culling, hover) is the intersection. Popped by the matching eli_end. */
+    if (parent != NULL) {
+        eli_vec4 h = parent->draw_list.cmd_clip_rect;
+        eli_draw_list_push_clip_rect(&win->draw_list, eli_make_vec2(h.x, h.y),
+                                     eli_make_vec2(h.z, h.w), false);
+        float x0 = eli_max_f(win->clip_rect.x, h.x), y0 = eli_max_f(win->clip_rect.y, h.y);
+        float x1 = eli_min_f(win->clip_rect.x + win->clip_rect.w, h.z);
+        float y1 = eli_min_f(win->clip_rect.y + win->clip_rect.h, h.w);
+        win->clip_rect = eli_make_rect(x0, y0, eli_max_f(0.0f, x1 - x0), eli_max_f(0.0f, y1 - y0));
+    }
     eli_window_render_decorations(ctx, win, style, p_open, bg_alpha, grip_col);
     eli_window_render_scrollbars(win, style);
 
@@ -484,6 +496,8 @@ static inline void eli_end(void)
             eli_max_f(0.0f, win->cursor_max_pos.x - win->cursor_start_pos.x),
             eli_max_f(0.0f, win->cursor_max_pos.y - win->cursor_start_pos.y));
         eli_draw_list_pop_clip_rect(&win->draw_list);
+        if (win->parent_window != NULL)   /* the parent's clip pushed by eli_begin_ex */
+            eli_draw_list_pop_clip_rect(&win->draw_list);
     }
     if (win != NULL)
         win->begin_count--;
