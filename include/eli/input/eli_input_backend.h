@@ -226,6 +226,11 @@ static inline void eli_input__apply_event(eli_io *io, const eli_input_event *e)
  * key presses as two separate sets, so "a", Backspace, "b" in one frame would
  * otherwise apply out of order; the first text-after-key or key-after-text event
  * and everything after it stay queued for the next frame (which is requested).
+ * Mouse buttons trickle too (as Dear ImGui's): a button changes at most once a frame,
+ * and no move follows a button change in the same frame. A press and its release that
+ * both arrive before one frame (the app was busy for longer than the press) are then a
+ * click on that frame, where it was pressed, and a release on the next; applied in one
+ * go the release overwrote the press and the click was lost.
  */
 static inline void eli_input_process_events(eli_io *io)
 {
@@ -234,14 +239,22 @@ static inline void eli_input_process_events(eli_io *io)
 
     bool trickle = !io->config_input_trickle_disabled;
     bool key_seen = false, text_seen = false;
+    unsigned buttons_changed = 0u;   /* bit b: button b went down or up this frame */
     int i = 0;
     for (; i < io->input_events_count; i++) {
         const eli_input_event *e = &io->input_events[i];
+        bool button = e->type == ELI_INPUT_EVENT_TYPE_MOUSE_BUTTON &&
+                      eli_mouse_button_is_valid(e->data.mouse_button.button);
+        unsigned bit = button ? 1u << e->data.mouse_button.button : 0u;
         if (trickle && ((e->type == ELI_INPUT_EVENT_TYPE_KEY && text_seen) ||
-                        (e->type == ELI_INPUT_EVENT_TYPE_TEXT && key_seen)))
+                        (e->type == ELI_INPUT_EVENT_TYPE_TEXT && key_seen) ||
+                        (buttons_changed & bit) ||
+                        (e->type == ELI_INPUT_EVENT_TYPE_MOUSE_POS && buttons_changed)))
             break;
         key_seen = key_seen || e->type == ELI_INPUT_EVENT_TYPE_KEY;
         text_seen = text_seen || e->type == ELI_INPUT_EVENT_TYPE_TEXT;
+        if (button && io->mouse_down[e->data.mouse_button.button] != e->data.mouse_button.down)
+            buttons_changed |= bit;
         eli_input__apply_event(io, e);
     }
     int left = io->input_events_count - i;

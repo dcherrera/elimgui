@@ -55,6 +55,70 @@ ELI_TEST(mouse_click_and_release) {
     eli_destroy_context(ctx);
 }
 
+/* A press and its release queued before one frame (the app was busy for longer than the
+ * press): the click still happens, on that frame, and the release on the next. Before the
+ * mouse events trickled, the press was overwritten by the release and the click was lost. */
+ELI_TEST(mouse_click_within_one_frame_is_kept) {
+    eli_context *ctx = mouse_setup();
+
+    eli_io_add_mouse_pos_event(5.0f, 5.0f);
+    eli_input_update_begin_frame();
+    eli_input_update_end_frame();
+
+    eli_io_add_mouse_button_event(ELI_MOUSE_BUTTON_LEFT, true);
+    eli_io_add_mouse_button_event(ELI_MOUSE_BUTTON_LEFT, false);
+    eli_input_update_begin_frame();
+    ELI_ASSERT_TRUE(eli_is_mouse_clicked(ELI_MOUSE_BUTTON_LEFT));
+    ELI_ASSERT_TRUE(eli_is_mouse_down(ELI_MOUSE_BUTTON_LEFT));
+    eli_input_update_end_frame();
+
+    eli_input_update_begin_frame();
+    ELI_ASSERT_TRUE(eli_is_mouse_released(ELI_MOUSE_BUTTON_LEFT));
+    ELI_ASSERT_FALSE(eli_is_mouse_down(ELI_MOUSE_BUTTON_LEFT));
+    eli_input_update_end_frame();
+
+    eli_destroy_context(ctx);
+}
+
+/* A move, press, move and release all queued for one frame: the press is seen where it
+ * happened, the move and the release on the next frame. */
+ELI_TEST(mouse_press_keeps_its_position_within_one_frame) {
+    eli_context *ctx = mouse_setup();
+
+    eli_io_add_mouse_pos_event(5.0f, 5.0f);
+    eli_io_add_mouse_button_event(ELI_MOUSE_BUTTON_LEFT, true);
+    eli_io_add_mouse_pos_event(50.0f, 60.0f);
+    eli_io_add_mouse_button_event(ELI_MOUSE_BUTTON_LEFT, false);
+    eli_input_update_begin_frame();
+    ELI_ASSERT_TRUE(eli_is_mouse_clicked(ELI_MOUSE_BUTTON_LEFT));
+    ELI_ASSERT_FLT_NEAR(eli_get_mouse_pos().x, 5.0f, 0.001f);
+    ELI_ASSERT_FLT_NEAR(eli_get_mouse_pos().y, 5.0f, 0.001f);
+    eli_input_update_end_frame();
+
+    eli_input_update_begin_frame();
+    ELI_ASSERT_TRUE(eli_is_mouse_released(ELI_MOUSE_BUTTON_LEFT));
+    ELI_ASSERT_FLT_NEAR(eli_get_mouse_pos().x, 50.0f, 0.001f);
+    ELI_ASSERT_FLT_NEAR(eli_get_mouse_pos().y, 60.0f, 0.001f);
+    eli_input_update_end_frame();
+
+    eli_destroy_context(ctx);
+}
+
+/* Two buttons pressed in one frame both count (only the same button waits). */
+ELI_TEST(mouse_two_buttons_one_frame) {
+    eli_context *ctx = mouse_setup();
+
+    eli_io_add_mouse_pos_event(5.0f, 5.0f);
+    eli_io_add_mouse_button_event(ELI_MOUSE_BUTTON_LEFT, true);
+    eli_io_add_mouse_button_event(ELI_MOUSE_BUTTON_RIGHT, true);
+    eli_input_update_begin_frame();
+    ELI_ASSERT_TRUE(eli_is_mouse_clicked(ELI_MOUSE_BUTTON_LEFT));
+    ELI_ASSERT_TRUE(eli_is_mouse_clicked(ELI_MOUSE_BUTTON_RIGHT));
+    eli_input_update_end_frame();
+
+    eli_destroy_context(ctx);
+}
+
 ELI_TEST(mouse_double_click) {
     eli_context *ctx = mouse_setup();
 
