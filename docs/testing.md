@@ -100,6 +100,19 @@ Other checks:
   (`tests/web/wasm_smoke.mjs`) the way `web/elimgui.js` does.
 - `tests/probe/` holds measurement scripts (JAClibc native probe, 1-TU vs 5-TU size).
 
+### Golden traces
+
+`tests/eli_test_trace.h` serialises the geometry one widget appended to a draw
+list: per command the clip rect and the element count inside the range, per
+vertex the position rounded to 1/8 px and the packed colour, then the index
+count and an FNV-1a hash of the indices relative to the first vertex.
+`test_trace_check(dl, mark, suite, name)` compares it with
+`tests/goldens/<suite>/<name>.txt`; on a mismatch the actual trace goes to
+`<build dir>/<name>.trace` and the first differing line is printed.
+`ELI_UPDATE_GOLDENS=1 ./build.sh test <filter>` rewrites the goldens; review the
+diff before committing. Tests that use it load the embedded ProggyClean font
+(`tests/eli_test_ui.h`), so labels are part of the geometry.
+
 ### Filtered run
 
 ```bash
@@ -144,7 +157,7 @@ current suite/test counts (62 suites, 337 tests total as of Phase 32).
 |-------|-------|-----------------|
 | `test_core_types` | 8 | `eli_vec2` arithmetic, scalar helpers (`eli_min_f`, `eli_max_f`, `eli_clamp_f`), rect dimensions/corners/contains, `ELI_COL32` packing, color `u32↔vec4` round-trip, out-of-range saturation |
 | `test_core_context` | 8 | Context create/destroy, IO zeroing, style defaults, frame scope flag, within-frame assertions |
-| `test_core_enums` | 7 | Enum value correctness (key codes, mouse buttons, color indices, style-var indices, flag bits) |
+| `test_core_enums` | 7 | Enum value correctness (key codes, mouse buttons, color indices incl. the appended chart slots, style-var indices, flag bits) |
 | `test_platform` | 3 | `eli_platform.h` seam: `ELI_TEST_HOSTED` pulls host libc, sizes match expectations |
 
 ### ID hashing
@@ -241,7 +254,7 @@ current suite/test counts (62 suites, 337 tests total as of Phase 32).
 | `test_style_stack` | 6 | `eli_push/pop_style_color`, `eli_push/pop_style_var`, `eli_push/pop_item_flag` |
 | `test_style_utils` | 7 | `eli_get_color_u32`, `eli_get_style_color_name`, HSV↔RGB conversions |
 | `test_mem` | 8 | Default allocator, custom allocator override, `eli_mem_alloc`/`eli_mem_free` |
-| `test_mem_coverage` | 11 | libc allocator redefined to catch bypasses: every category (context, font, windows, storage, draw list, table, tab bar, plot, docking, overlays, drag-drop, logging, settings) allocates through the seam; destroy returns every block |
+| `test_mem_coverage` | 13 | libc allocator redefined to catch bypasses: every category (context, font, windows, storage, draw list, table, tab bar, plot, chart, diagram, docking, overlays, drag-drop, logging, settings) allocates through the seam; destroy returns every block |
 
 ### Font system
 
@@ -252,6 +265,42 @@ current suite/test counts (62 suites, 337 tests total as of Phase 32).
 | `test_text_wrap` | 7 | O(n) word wrap vs. a verbatim copy of the old O(n²) loop (fixed + fuzzed UTF-8, bit-identical widths), `eli_text_wrapped` geometry and linear glyph lookups, `add_text_ex` `wrap_width` |
 | `test_font_pages` | 11 | On-demand glyphs (== baked glyph and texels), missing-codepoint cache, backend hooks + dirty upload, LRU recycle, soft cap, idle free, two-level lookup, text switching page textures, allocations through the eli_mem seam |
 | `test_font_fallback` | 8 | Merge mode (missing codepoints only, baseline, cell-advance fit, baked == on-demand), tofu box default, `fallback_char`, custom glyph ranges |
+
+### Charts
+
+| Suite | Tests | What is covered |
+|-------|-------|-----------------|
+| `test_chart_line` | 22 | Goldens (lines + baseline + target, band, log-y markers, delta ratio, NaN gap dashed, hidden series after a legend click); floor-log10 exactness, linear fit/ticks, log ticks, tick labels; x fitted to data and y with a 5% margin; log skips non-positive; delta interpolation; line and band decimation keep column min/max; hover per series and band bounds; nested begin refused; series past the pool counted; same inputs same geometry; 0 allocations over 100 steady frames per scene |
+
+| `test_chart_bars` | 12 | Goldens (grouped bars with errors, horizontal bars, box, strip); quartiles and whiskers vs hand values; heapsort vs a reference sort; bars pin the value axis at 0, categories span -0.5..n-0.5; horizontal swaps axes; hover reports category, errors, median/quartiles/n; unnamed categories use indices; 0 allocations at steady state |
+
+| `test_chart_scatter_heatmap` | 13 | Goldens (scatter, sized + labelled scatter, sequential heatmap, diverging heatmap with a NaN cell); colour-map stops and contrast text; diverging range symmetric; point hover within reach; cell hover; a 20k-point cloud thinned to one marker per cell; a 300x400 grid merged under the cell cap; block extreme value; legend takes the emptiest corner; 0 allocations at steady state |
+
+`tests/probe/red_proof_charts.sh` runs 24 source mutations against them (all go red).
+
+### Diagrams
+
+| Suite | Tests | What is covered |
+|-------|-------|-----------------|
+| `test_diagram_flowchart` | 19 | Every node shape and edge form, quotes, comments, `;`, first shape wins; error lines/columns and messages; node/label/text limits; ranks, bends, LR/BT, crossing reduction, no overlap, edges end on outlines; goldens (TD, LR, cycle, shapes, error box); errors and hovered node through the API; cache hit allocates 0, text change re-parses, unused entries freed; 20,000-edit fuzz never crashes and reaches both layout and error paths |
+
+| `test_diagram_xychart` | 8 | Every statement and number form; errors with line/column; value limit; geometry identical to a hand-written chart; golden; 0 allocations on a cache hit; 5,000-edit fuzz |
+
+| `test_diagram_timeline_gantt` | 11 | Date math (leap years, round trip ±200k days); timeline parse and errors; gantt chains, forward references, durations, previous starts, errors with line/column; goldens; gantt hover; 0 allocations on a cache hit; 6,000-edit fuzz |
+
+`tests/probe/red_proof_diagram.sh` runs 21 source mutations against them (all go red).
+
+### Live widgets
+
+| Suite | Tests | What is covered |
+|-------|-------|-----------------|
+| `test_live_frames` | 6 | With a backend: 0 main-surface frames in 30 s of animation, nothing drawn on the main surface; fallback: the 0.25 s redraw (120 frames / 30 s), static at interval 0; setters between frames update the layer without a frame; pulse/spinner curves |
+| `test_live_allocs` | 3 | 0 elimgui allocations in 100 frames after 100 warm-up (layers with text and fraction changing every frame, setters, fallback, pool overflow); a full pool leaves the heap byte-identical, under 8 MB |
+| `test_live_lifetime` | 9 | Created once, steady frames send nothing, removed when not submitted or collapsed, no removal without a built frame, a move sends geometry only, per-window ids, pool overflow and refused create fall back, kind change, context destroy, text raster / no CPU pixels |
+| `test_live_occlusion` | 5 | A window or the foreground list over a widget hides its layer and the main surface draws it static (no timed redraw); uncovered, the layer returns after the static copy is gone; clip cuts, clipped out hides; a setter on an occluded widget redraws |
+
+`tests/probe/red_proof_live.sh` runs nine source mutations against these suites (all go
+red); `tests/probe/red_proof_live_sdl3.sh` five against the example's `--live-selftest`.
 
 ### Cross-subsystem integration
 

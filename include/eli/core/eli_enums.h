@@ -214,6 +214,16 @@ enum eli_col_ {
     ELI_COL_NAV_WINDOWING_HIGHLIGHT,
     ELI_COL_NAV_WINDOWING_DIM_BG,
     ELI_COL_MODAL_WINDOW_DIM_BG,
+    ELI_COL_CHART_SERIES_0,          /* chart series colours, used in series order */
+    ELI_COL_CHART_SERIES_1,
+    ELI_COL_CHART_SERIES_2,
+    ELI_COL_CHART_SERIES_3,
+    ELI_COL_CHART_SERIES_4,
+    ELI_COL_CHART_SERIES_5,
+    ELI_COL_CHART_SERIES_6,
+    ELI_COL_CHART_SERIES_7,
+    ELI_COL_CHART_GRID,              /* chart grid lines */
+    ELI_COL_CHART_BASELINE,          /* the baseline series of a chart */
     ELI_COL_COUNT
 };
 

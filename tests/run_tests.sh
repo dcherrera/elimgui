@@ -34,6 +34,8 @@ PASSES="${ELI_TEST_PASSES:-hosted shared}"
 [[ -n "${CC:-}" ]] && CC_SET_BY_USER=1
 CC="${CC:-cc}"
 BASE_CFLAGS="-std=c11 -Wall -Wextra -Werror -g -I${ROOT_DIR}/include -I${ROOT_DIR}/vendor -I${SCRIPT_DIR}"
+# Golden traces live under tests/goldens/ (tests/eli_test_trace.h).
+BASE_CFLAGS="${BASE_CFLAGS} -DELI_TEST_ROOT=\"${SCRIPT_DIR}\""
 if [[ -n "${ELI_TEST_SANITIZE:-}" ]]; then
     # Apple clang 17's ASan runtime hangs at process start on macOS 26 (even for an
     # empty main); Homebrew LLVM's works. Prefer it on macOS unless CC is set.
