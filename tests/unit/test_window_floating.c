@@ -324,6 +324,7 @@ ELI_TEST(window_no_bring_to_front_on_focus) {
     ELI_ASSERT_TRUE(b_foc);
     eli_io_add_mouse_button_event(ELI_MOUSE_BUTTON_LEFT, false);
     eli_io_add_mouse_pos_event(150.0f, 150.0f);
+    frame_ab(nb, false, &a_hov, &b_foc);         /* the release; the move trickles to the next */
     frame_ab(nb, false, &a_hov, &b_foc);
     ELI_ASSERT_TRUE(a_hov);
 
