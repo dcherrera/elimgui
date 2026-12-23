@@ -57,6 +57,7 @@ typedef struct eli_font_atlas eli_font_atlas;
 #include "util/eli_logging.h"     /* Phase 28: logging          */
 #include "util/eli_mem.h"        /* Phase 29: memory allocator */
 #include "docking/eli_dock.h"    /* Phase 34: docking system   */
+#include "util/eli_recover.h"     /* recover the stacks after a call that never returned */
 #include "demo/eli_demo_all.h"   /* Phase 30: demo + debug windows */
 
 /* Frame-lifecycle composition — MUST be last so every subsystem hook it calls
