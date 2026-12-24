@@ -113,6 +113,7 @@ typedef struct eli_context {
     /* --- ID system (Phase 5) --- */
     eli_id    active_id;
     eli_id    active_id_previous_frame;
+    eli_id    active_id_is_alive;      /* the active id, once something submitted it this frame (else 0) */
     bool      active_id_is_just_activated;
     eli_id    hot_id;
     eli_id    hot_id_previous_frame;
@@ -483,6 +484,12 @@ static inline void eli_new_frame(void)
      * snapshot the active/hot ids into their previous-frame fields, clear the hot
      * id so this frame's widgets re-establish hover, and reset the just-activated /
      * edited-this-frame flags used by the item-status queries. */
+    /* An item active last frame that nothing submitted since (its window or panel is gone) lets go,
+     * as Dear ImGui's ActiveIdIsAlive: else it held every later click in the app (Argus 12-23). */
+    if (ctx->active_id != 0u && ctx->active_id_previous_frame == ctx->active_id &&
+        ctx->active_id_is_alive != ctx->active_id)
+        ctx->active_id = 0u;
+    ctx->active_id_is_alive = 0u;
     ctx->active_id_previous_frame = ctx->active_id;
     ctx->active_id_previous_frame_has_been_edited_before = ctx->active_id_has_been_edited_before;
     ctx->hot_id_previous_frame = ctx->hot_id;

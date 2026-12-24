@@ -183,6 +183,7 @@ static inline int eli_window_update_manual_resize(eli_context *ctx, eli_window *
 
     const eli_io *io = &ctx->io;
     bool held = (eli_get_active_id() == eli_window_resize_id(win));
+    eli_keep_alive_id(eli_window_resize_id(win));   /* the grip is no item: drawn, a held drag stays active */
     int hovered = held ? 0 : eli_window_hovered_resize_edges(ctx, win);
     if (hovered != 0 && eli_is_mouse_clicked(ELI_MOUSE_BUTTON_LEFT)) {
         eli_window_begin_resize_drag(win, hovered, io->mouse_pos);

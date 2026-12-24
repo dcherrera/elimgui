@@ -40,6 +40,7 @@ static inline void eli_set_active_id(eli_id id)
         return;
     ctx->active_id_is_just_activated = (ctx->active_id != id);
     ctx->active_id = id;
+    ctx->active_id_is_alive = id;   /* set by the widget drawing it this frame */
 }
 
 /**
@@ -103,9 +104,24 @@ static inline bool eli_is_active_id(eli_id id)
 }
 
 /**
+ * Mark `id` as submitted this frame: an active id no one submits for a frame lets go. Widgets that set an active
+ * id without eli_item_add (resize grips, dock tabs and separators) call it each frame they hold it.
+ * @param id  Item id (a no-op unless it is the active id).
+ * Thread-safe: no
+ * Reentrant: no
+ */
+static inline void eli_keep_alive_id(eli_id id)
+{
+    eli_context *ctx = eli_get_current_context();
+    if (ctx != NULL && id != ELI_ID_NONE && ctx->active_id == id)
+        ctx->active_id_is_alive = id;
+}
+
+/**
  * Roll the active/hot ids into their previous-frame snapshots and reset the
  * just-activated edge flag. Intended to be called once per frame by the
- * frame-advance path so widgets can compare this frame against the last.
+ * frame-advance path so widgets can compare this frame against the last. An active id that nothing
+ * submitted (eli_keep_alive_id, eli_item_add, eli_button_behavior) since the last roll lets go.
  *
  * @param ctx  Context to advance (no-op if NULL).
  *
@@ -116,6 +132,10 @@ static inline void eli_id_new_frame(eli_context *ctx)
 {
     if (ctx == NULL)
         return;
+    if (ctx->active_id != ELI_ID_NONE && ctx->active_id_previous_frame == ctx->active_id &&
+        ctx->active_id_is_alive != ctx->active_id)
+        ctx->active_id = ELI_ID_NONE;   /* as eli_new_frame: not submitted for a frame, it lets go */
+    ctx->active_id_is_alive = ELI_ID_NONE;
     ctx->active_id_previous_frame = ctx->active_id;
     ctx->hot_id_previous_frame = ctx->hot_id;
     ctx->active_id_is_just_activated = false;

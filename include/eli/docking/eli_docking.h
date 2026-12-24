@@ -249,6 +249,7 @@ static inline void eli_dock__render_tab_bar(eli_context *ctx, eli_window *win)
             eli_set_active_id(tab_id);
         }
         if (eli_get_active_id() == tab_id) {
+            eli_keep_alive_id(tab_id);   /* no item: drawn, a held tab stays active */
             if (io->mouse_down[ELI_MOUSE_BUTTON_LEFT] &&
                 eli_is_mouse_dragging(ELI_MOUSE_BUTTON_LEFT, ELI_DOCK_UNDOCK_THRESHOLD)) {
                 eli_clear_active_id();

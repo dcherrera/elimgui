@@ -165,6 +165,8 @@ static inline bool eli_button_behavior(eli_rect bb, eli_id id, bool *out_hovered
     if (ctx == NULL || ctx->current_window == NULL || id == 0u)
         return false;
 
+    eli_keep_alive_id(id);   /* drawn this frame: held, it stays active (a bare behavior has no eli_item_add) */
+
     if ((flags & ELI_BUTTON_PRESSED_ON_MASK) == 0)
         flags |= ELI_BUTTON_PRESSED_ON_CLICK_RELEASE;
     if ((flags & ELI_BUTTON_MOUSE_BUTTON_MASK) == 0)
