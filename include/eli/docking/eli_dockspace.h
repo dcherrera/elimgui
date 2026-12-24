@@ -56,6 +56,7 @@ static inline void eli_dock__handle_separator(eli_context *ctx, eli_dock_node *n
         eli_set_active_id(sep_id);
     if (eli_get_active_id() != sep_id)
         return;
+    eli_keep_alive_id(sep_id);   /* no item: drawn, a held separator stays active */
 
     if (!io->mouse_down[ELI_MOUSE_BUTTON_LEFT]) {
         eli_clear_active_id();

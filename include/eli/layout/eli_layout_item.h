@@ -160,6 +160,8 @@ static inline bool eli_item_add(eli_id id, eli_rect bb, int extra_flags)
     if (ctx == NULL)
         return false;
 
+    if (id != 0u && id == ctx->active_id)
+        ctx->active_id_is_alive = id;   /* submitted, even clipped or skipped: a held item stays active */
     ctx->last_item_id = id;
     ctx->last_item_rect = bb;
     ctx->last_item_status_flags = ELI_ITEM_STATUS_NONE;
