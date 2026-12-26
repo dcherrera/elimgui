@@ -149,6 +149,30 @@ if (eli_begin_table_ex("runs", 3, ELI_TABLE_SCROLL_Y | ELI_TABLE_SORTABLE,
 }
 ```
 
+## Long tables: the list clipper
+
+A table of hundreds or thousands of rows draws only the rows in view through the
+[list clipper](list-clipper.md), with or without `SCROLL_Y`. Begin it after the header
+row, one item per row, at the fixed row height you pass to `eli_table_next_row_ex`:
+
+```c
+eli_table_headers_row();
+eli_list_clipper clipper;
+eli_list_clipper_begin(&clipper, n_rows, row_h);
+while (eli_list_clipper_step(&clipper))
+    for (int r = clipper.display_start; r < clipper.display_end; r++) {
+        eli_table_next_row_ex(ELI_TABLE_ROW_NONE, row_h);
+        /* ... cells of row r ... */
+    }
+eli_list_clipper_end(&clipper);
+eli_end_table();
+```
+
+Inside a table the clipper ends the header row and seeks the table's row position, so
+row `r` lands at its own place, the table (or its scroll child) is as tall as every row,
+the pinned header stays put, and `eli_table_get_row_index` (and the row striping) counts
+the skipped rows.
+
 ## Headers and sorting
 
 ```c

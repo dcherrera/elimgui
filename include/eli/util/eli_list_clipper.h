@@ -22,7 +22,12 @@
  * is seeked past clipped ranges so the window's measured content height reflects the
  * whole list and the scrollbar is sized correctly.
  *
- * @status Phase 26 list clipper in use.
+ * Inside a table body (begun between eli_begin_table and eli_end_table, one item per
+ * row) the clipper ends the open row (the header row) at begin and seeks the table's
+ * row position instead of the window cursor, so each submitted row lands at its own
+ * place and the table's height counts every row.
+ *
+ * @status Phase 26 list clipper in use; table bodies (one item per row).
  * @issues None
  * @todo None
  */
@@ -30,6 +35,7 @@
 #define ELI_UTIL_ELI_LIST_CLIPPER_H
 
 #include "../window/eli_window.h"
+#include "../widgets/eli_table.h"
 
 #include "../core/eli_platform.h"
 #include "../core/eli_context.h"
@@ -140,6 +146,28 @@ static inline void eli_list_clipper_sort_and_fuse(eli_list_clipper_range *ranges
  * @param pos_y        Target absolute cursor y in screen space.
  * @param line_height  Per-item pitch used to derive prev-line geometry.
  */
+/** The table whose body the clipper lays out (its rows are in the current window), or NULL. */
+static inline eli_table *eli_list_clipper__table(const eli_list_clipper *clipper)
+{
+    eli_table *table = eli_table_get_current();
+    eli_context *ctx = clipper->ctx;
+    if (table == NULL || ctx == NULL || table->inner_window != ctx->current_window)
+        return NULL;
+    return table;
+}
+
+/** Where the next item starts: the window cursor, or in a table the next row's top (the
+ *  open row ended first). */
+static inline float eli_list_clipper__cursor_y(const eli_list_clipper *clipper, eli_window *win)
+{
+    eli_table *table = eli_list_clipper__table(clipper);
+    if (table == NULL)
+        return win->cursor_pos.y;
+    if (table->is_inside_row)
+        eli_table__end_row(table);
+    return table->row_pos_y2;
+}
+
 static inline void eli_list_clipper_seek_and_setup_prev_line(eli_list_clipper *clipper,
                                                              float pos_y, float line_height)
 {
@@ -147,6 +175,17 @@ static inline void eli_list_clipper_seek_and_setup_prev_line(eli_list_clipper *c
     if (ctx == NULL || ctx->current_window == NULL)
         return;
     eli_window *win = ctx->current_window;
+    eli_table *table = eli_list_clipper__table(clipper);
+    if (table != NULL) {
+        /* The table places rows from its row position: the next row starts at pos_y. */
+        if (table->is_inside_row)
+            eli_table__end_row(table);
+        /* The skipped rows still count, so the row index (and the striping) stays the item's. */
+        if (line_height > 0.0f && pos_y > table->row_pos_y2)
+            table->current_row += (int)((pos_y - table->row_pos_y2) / line_height + 0.5f);
+        table->row_pos_y1 = pos_y;
+        table->row_pos_y2 = pos_y;
+    }
     win->cursor_pos.y = pos_y;
     win->cursor_max_pos.y = eli_max_f(win->cursor_max_pos.y, pos_y - ctx->style.item_spacing.y);
     win->cursor_pos_prev_line.y = pos_y - line_height;
@@ -193,7 +232,7 @@ static inline void eli_list_clipper_begin(eli_list_clipper *clipper, int items_c
     eli_window *win = ctx ? ctx->current_window : NULL;
 
     clipper->ctx = ctx;
-    clipper->start_pos_y = win ? win->cursor_pos.y : 0.0f;
+    clipper->start_pos_y = win ? eli_list_clipper__cursor_y(clipper, win) : 0.0f;
     clipper->start_seek_offset_y = 0.0;
     clipper->items_height = items_height;
     clipper->items_count = items_count;
@@ -259,8 +298,9 @@ static inline bool eli_list_clipper_step(eli_list_clipper *clipper)
         return false;
 
     bool calc_clipping = false;
+    float cursor_y = eli_list_clipper__cursor_y(clipper, win);
     if (clipper->step_no == 0) {
-        clipper->start_pos_y = win->cursor_pos.y;
+        clipper->start_pos_y = cursor_y;
         if (clipper->items_height <= 0.0f) {
             /* Submit item 0 (front range) so the next step can measure its height. */
             for (int i = eli_lc_mini(clipper->ranges_count, ELI_LIST_CLIPPER_MAX_RANGES - 1);
@@ -281,7 +321,7 @@ static inline bool eli_list_clipper_step(eli_list_clipper *clipper)
     if (clipper->items_height <= 0.0f) {
         /* Step 1: infer the item height from the just-measured first item. */
         int measured_n = clipper->display_end - clipper->display_start;
-        float measured_h = win->cursor_pos.y - clipper->start_pos_y;
+        float measured_h = cursor_y - clipper->start_pos_y;
         clipper->items_height = (measured_n > 0) ? measured_h / (float)measured_n : 0.0f;
         if (clipper->items_height <= 0.0f)
             return false;
@@ -294,8 +334,8 @@ static inline bool eli_list_clipper_step(eli_list_clipper *clipper)
 
         float min_y = win->clip_rect.y;
         float max_y = win->clip_rect.y + win->clip_rect.h;
-        int m1 = (int)(((double)min_y - (double)win->cursor_pos.y) / (double)clipper->items_height);
-        int m2 = (int)((((double)max_y - (double)win->cursor_pos.y) / (double)clipper->items_height)
+        int m1 = (int)(((double)min_y - (double)cursor_y) / (double)clipper->items_height);
+        int m2 = (int)((((double)max_y - (double)cursor_y) / (double)clipper->items_height)
                        + 0.999999);
         int vmin = eli_lc_clampi(already_submitted + m1, already_submitted,
                                  clipper->items_count - 1);
