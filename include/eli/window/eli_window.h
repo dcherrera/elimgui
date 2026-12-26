@@ -611,6 +611,7 @@ static inline void eli_window_new_frame(void)
     ctx->hovered_window = eli_window_find_hovered(ctx);
     eli_window_focus_on_click(ctx);
     eli_window_update_wheel(ctx);
+    eli_window_update_touch_pan(ctx);
 }
 
 /* ---------------------------------------------------------------------------

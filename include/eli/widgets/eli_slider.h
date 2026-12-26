@@ -18,6 +18,7 @@
 
 #include "eli_slider_behavior.h"
 #include "eli_widget_behavior.h"
+#include "../input/eli_input_touch.h"
 #include "eli_text_widgets.h"
 
 #include "../core/eli_platform.h"
@@ -41,6 +42,7 @@ static inline bool eli_slider__frame_hovered(eli_context *ctx, eli_rect frame_bb
     if (disabled || !rect_h || !win_h || blocked)
         return false;
     eli_set_hot_id(id);
+    eli_touch_mark_draggable_hovered();   /* a finger moving on it drags the value */
     return true;
 }
 

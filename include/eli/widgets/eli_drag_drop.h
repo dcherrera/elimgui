@@ -38,6 +38,7 @@
 #include "../id/eli_id_active.h"
 #include "../id/eli_id_hash.h"
 #include "../input/eli_input_mouse.h"
+#include "../input/eli_input_touch.h"
 #include "../layout/eli_layout_item.h"
 #include "../draw/eli_draw_prim.h"
 #include "../font/eli_font_text.h"
@@ -297,6 +298,8 @@ static inline bool eli_begin_drag_drop_source(eli_drag_drop_flags flags)
         source_drag_active = true;
     } else {
         source_id = ctx->last_item_id;
+        if (source_id != 0 && ctx->hot_id == source_id)
+            eli_touch_mark_draggable_hovered();   /* a finger moving on a source drags it */
         if (source_id != 0) {
             if (ctx->active_id != source_id)
                 return false;

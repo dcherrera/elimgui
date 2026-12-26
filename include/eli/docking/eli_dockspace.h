@@ -51,6 +51,8 @@ static inline void eli_dock__handle_separator(eli_context *ctx, eli_dock_node *n
     eli_id sep_id = node->id ^ 0x53455031u; /* "SEP1" salt */
     const eli_io *io = &ctx->io;
     bool over = eli_is_mouse_hovering_rect(eli_rect_min(sr), eli_rect_max(sr), false);
+    if (over)
+        eli_touch_mark_draggable_hovered();   /* a finger on a separator moves it */
 
     if (over && eli_is_mouse_clicked(ELI_MOUSE_BUTTON_LEFT))
         eli_set_active_id(sep_id);
