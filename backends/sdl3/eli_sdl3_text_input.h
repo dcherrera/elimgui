@@ -6,6 +6,11 @@
  *        io.platform_set_text_input_fn -> SDL_StartTextInputWithProperties /
  *        SDL_StopTextInput / SDL_SetTextInputArea. Included by eli_sdl3_platform.h.
  *
+ * @status In use where installed. iOS/Android keyboard behaviour unverified on a
+ *         device.
+ * @issues None
+ * @todo None
+ *
  * When text input is wanted the caret becomes SDL's text input area (the IME
  * window and an on-screen keyboard keep clear of it) and SDL text input starts
  * with the field's keyboard: type (text, number, password), auto-caps and
@@ -18,11 +23,6 @@
  * stays started for the hardware keyboard, as before, and nothing here runs; an
  * app may install eli_sdl3_platform_text_input (IME at the caret) or its own
  * keyboard driver (Ubuntu Touch: Maliit over D-Bus) in io.platform_set_text_input_fn.
- *
- * @status In use where installed. iOS/Android keyboard behaviour unverified on a
- *         device.
- * @issues None
- * @todo None
  */
 #ifndef ELI_SDL3_TEXT_INPUT_H
 #define ELI_SDL3_TEXT_INPUT_H

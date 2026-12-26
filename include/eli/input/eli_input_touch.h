@@ -6,6 +6,10 @@
  *        eli_io_add_touch_event; at begin-frame each one is turned, in queue
  *        order, into mouse events (source TOUCH), pan deltas, wheel and pinch.
  *
+ * @status In use (NativePlatformPlan F1/F2).
+ * @issues No inertial scrolling (spec §22 open question).
+ * @todo None
+ *
  *   1 finger down          mouse moves there (hover while down); left is NOT pressed yet
  *   lifted before moving   tap: left down + up (a click on release), then no hover
  *   held still long enough right down + up (context menus); the left click is dropped
@@ -19,10 +23,6 @@
  * "Draggable" is the item under the press in the frame built with the mouse there
  * (widgets that a drag acts on call eli_touch_mark_draggable_hovered); a move that
  * crosses the threshold before such a frame exists waits in the queue for it.
- *
- * @status In use (NativePlatformPlan F1/F2).
- * @issues No inertial scrolling (spec §22 open question).
- * @todo None
  */
 #ifndef ELI_INPUT_ELI_INPUT_TOUCH_H
 #define ELI_INPUT_ELI_INPUT_TOUCH_H

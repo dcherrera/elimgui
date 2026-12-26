@@ -5,6 +5,11 @@
  * @brief SDL3 touch, pen and pinch events -> elimgui (spec §10, NativePlatformPlan
  *        F3). Included by eli_sdl3_platform.h.
  *
+ * @status In use (desktop: pen + trackpad pinch; touch screens: unverified on a
+ *         device).
+ * @issues None
+ * @todo None
+ *
  * - Fingers on a direct touch screen go to the library's recognizer
  *   (eli_io_add_touch_event, window points). Indirect devices (a trackpad seen as
  *   touches) are ignored: a trackpad already drives the mouse and wheel. So are
@@ -16,11 +21,6 @@
  * - A pen drives the mouse (SDL_PEN_MOUSEID) with io.mouse_source = PEN.
  * - A trackpad pinch (SDL >= 3.4) becomes eli_io_add_pinch_event at the mouse;
  *   ignored while a finger is down (the recognizer measures that pinch itself).
- *
- * @status In use (desktop: pen + trackpad pinch; touch screens: unverified on a
- *         device).
- * @issues None
- * @todo None
  */
 #ifndef ELI_SDL3_TOUCH_H
 #define ELI_SDL3_TOUCH_H
