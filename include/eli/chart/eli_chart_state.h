@@ -50,6 +50,7 @@ typedef struct eli_chart__series {
     const int *group_counts;            /* box: samples per category  */
     const float *sizes;                 /* scatter: marker size per point (px), or NULL */
     const char *const *point_labels;    /* scatter: text per point, or NULL */
+    const eli_col32 *bar_colors;        /* bars: a colour per bar (alpha 0 = the series'), or NULL */
     int rows, cols;                     /* heatmap grid (values row-major in ys) */
     const char *const *row_names, *const *col_names;
     int map;                            /* heatmap: eli_chart_colormap */
