@@ -20,7 +20,8 @@ compiles for `wasm32` (production) and the host libc (`-DELI_TEST_HOSTED`).
 
 > **When to use it.** Reach for the clipper when a list has hundreds or more rows of
 > **known, uniform height** (text rows, table-like lists, log lines). For a handful of
-> items, or items of varying height, submit them directly.
+> items, or items of varying height, submit them directly. Inside a table body, one item
+> per row: see [Tables: long tables](tables.md#long-tables-the-list-clipper).
 
 ---
 
