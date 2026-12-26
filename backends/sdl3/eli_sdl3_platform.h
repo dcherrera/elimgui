@@ -24,10 +24,14 @@
  * Coordinates: io.display_size and mouse positions are in window points;
  * io.display_framebuffer_scale = SDL_GetWindowPixelDensity (2 on Retina).
  *
- * @status Desktop (macOS, Linux) in use. iOS lifecycle/safe area are not here yet.
- * @issues Text input is started once at init (desktop); want_text_input-driven
- *         start/stop, IME rect and on-screen keyboard are not implemented.
- * @todo Touch, IME rect, on-screen keyboard, iOS lifecycle (spec §10, §11, §14.3).
+ * Touch (eli_sdl3_touch.h): set SDL_HINT_TOUCH_MOUSE_EVENTS to "0" before SDL_Init;
+ * direct touch screens feed the recognizer, pens drive the mouse as PEN. Text input
+ * (eli_sdl3_text_input.h): see eli_sdl3_platform_init.
+ *
+ * @status Desktop (macOS, Linux) in use. Touch and the on-screen keyboard are
+ *         tested with synthetic events; unverified on a device.
+ * @issues None
+ * @todo iOS lifecycle and safe area (spec §14.3).
  */
 #ifndef ELI_SDL3_PLATFORM_H
 #define ELI_SDL3_PLATFORM_H
@@ -37,6 +41,8 @@
 #include <eli/elimgui.h>
 
 #include "eli_sdl3_keymap.h"
+#include "eli_sdl3_text_input.h"
+#include "eli_sdl3_touch.h"
 
 /** Backend state (one window per app; shared across TUs like library state). */
 typedef struct eli_sdl3_platform_state {
@@ -47,6 +53,7 @@ typedef struct eli_sdl3_platform_state {
     SDL_Cursor *cursors[ELI_MOUSE_CURSOR_COUNT];
     int last_cursor;                           /* last applied eli_mouse_cursor, -2 = none */
     bool run_timers_while_hidden;              /* false: timed redraws wait until the window shows */
+    eli_sdl3_text_input_state text_input;      /* eli_sdl3_platform_text_input */
 } eli_sdl3_platform_state;
 
 ELI_GLOBAL(eli_sdl3_platform_state, g_eli_sdl3_platform, {0});
@@ -82,13 +89,33 @@ static inline bool eli_sdl3__open_url(void *user_data, const char *url)
     return false;
 }
 
+/**
+ * The default io.platform_set_text_input_fn (eli_sdl3_text_input.h): SDL text input
+ * follows the focused field, with its keyboard type, caret area and autocorrect.
+ * Installed by eli_sdl3_platform_init where SDL has an on-screen keyboard; a
+ * desktop app may install it for IME placement at the caret.
+ *
+ * Thread-safe: no (main thread only)  Reentrant: no
+ */
+static inline void eli_sdl3_platform_text_input(void *user_data, const eli_text_input_data *data)
+{
+    (void)user_data;
+    eli_sdl3_text_input_apply(g_eli_sdl3_platform.window, &g_eli_sdl3_platform.text_input, data);
+}
+
 /* ---------------------------------------------------------------------------
  * Lifecycle
  * ------------------------------------------------------------------------- */
 
 /**
  * Attach the backend to an SDL window and the current elimgui context: installs
- * clipboard and open-URL callbacks, sets backend flags and starts SDL text input.
+ * clipboard and open-URL callbacks, sets backend flags and sets up text input.
+ * Where SDL has an on-screen keyboard (iOS, Android) and io.config_screen_keyboard
+ * is AUTO, eli_sdl3_platform_text_input starts and stops it with the focused field;
+ * elsewhere (desktop, Ubuntu Touch) or when the app already set
+ * io.platform_set_text_input_fn, SDL text input starts here and stays on for the
+ * hardware keyboard. An app that installs eli_sdl3_platform_text_input itself on a
+ * desktop gets text events only while a field wants text.
  *
  * @param window  The app's SDL window (must stay alive until shutdown).
  * @return        false if window is NULL or there is no current context.
@@ -114,8 +141,13 @@ static inline bool eli_sdl3_platform_init(SDL_Window *window)
 #else
     io->config_mac_os_behaviors = false;
 #endif
-    if (!SDL_StartTextInput(window))
+    io->text_input_sent_valid = false;        /* the driver hears the current state */
+    if (SDL_HasScreenKeyboardSupport() && io->config_screen_keyboard == ELI_SCREEN_KEYBOARD_AUTO &&
+        !io->platform_set_text_input_fn) {
+        io->platform_set_text_input_fn = eli_sdl3_platform_text_input;   /* starts with a field */
+    } else if (!SDL_StartTextInput(window)) {
         SDL_Log("eli_sdl3: SDL_StartTextInput failed: %s", SDL_GetError());
+    }
     return true;
 }
 
@@ -140,6 +172,8 @@ static inline void eli_sdl3_platform_shutdown(void)
         io->set_clipboard_text_fn = NULL;
         io->platform_open_url_fn = NULL;
     }
+    if (io && io->platform_set_text_input_fn == eli_sdl3_platform_text_input)
+        io->platform_set_text_input_fn = NULL;
     memset(st, 0, sizeof(*st));
 }
 
@@ -177,15 +211,19 @@ static inline bool eli_sdl3__process_input_event(const SDL_Event *e)
 {
     switch (e->type) {
     case SDL_EVENT_MOUSE_MOTION:
+        if (!eli_sdl3__mouse_source(e->motion.which))
+            return false;
         eli_io_add_mouse_pos_event(e->motion.x, e->motion.y);
         return true;
     case SDL_EVENT_MOUSE_WHEEL:
+        if (!eli_sdl3__mouse_source(e->wheel.which))
+            return false;
         eli_io_add_mouse_wheel_event(-e->wheel.x, e->wheel.y);
         return true;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP: {
         int b = eli_sdl3__mouse_button(e->button.button);
-        if (b < 0 || b >= ELI_MOUSE_BUTTON_COUNT)
+        if (b < 0 || b >= ELI_MOUSE_BUTTON_COUNT || !eli_sdl3__mouse_source(e->button.which))
             return false;
         eli_io_add_mouse_pos_event(e->button.x, e->button.y);
         eli_io_add_mouse_button_event(b, e->type == SDL_EVENT_MOUSE_BUTTON_DOWN);
@@ -202,8 +240,14 @@ static inline bool eli_sdl3__process_input_event(const SDL_Event *e)
     case SDL_EVENT_TEXT_INPUT:
         eli_io_add_input_characters_utf8(e->text.text);
         return true;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    case SDL_EVENT_SCREEN_KEYBOARD_SHOWN:
+    case SDL_EVENT_SCREEN_KEYBOARD_HIDDEN:
+        eli_io_set_screen_keyboard_visible(e->type == SDL_EVENT_SCREEN_KEYBOARD_SHOWN);
+        return true;
+#endif
     default:
-        return false;
+        return eli_sdl3_process_touch_event(g_eli_sdl3_platform.window, e);
     }
 }
 
@@ -242,6 +286,15 @@ static inline SDL_WindowID eli_sdl3__event_window_id(const SDL_Event *e)
     case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_KEY_UP:            return e->key.windowID;
     case SDL_EVENT_TEXT_INPUT:        return e->text.windowID;
+    case SDL_EVENT_FINGER_DOWN:
+    case SDL_EVENT_FINGER_MOTION:
+    case SDL_EVENT_FINGER_UP:
+    case SDL_EVENT_FINGER_CANCELED:   return e->tfinger.windowID;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    case SDL_EVENT_PINCH_BEGIN:
+    case SDL_EVENT_PINCH_UPDATE:
+    case SDL_EVENT_PINCH_END:         return e->pinch.windowID;
+#endif
     default:
         if (e->type >= SDL_EVENT_WINDOW_FIRST && e->type <= SDL_EVENT_WINDOW_LAST)
             return e->window.windowID;

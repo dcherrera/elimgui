@@ -108,6 +108,37 @@ static inline void eli_window_update_wheel(eli_context *ctx)
 }
 
 /**
+ * Apply this frame's 1-finger touch pan (io.touch_pan_delta, spec §10) as direct
+ * scrolling: the content under the finger moves with it, no inertia. Each axis
+ * goes to the nearest window, from the one the pan started over up through its
+ * parents, that can scroll that way (as the wheel does). Called once per frame
+ * after the wheel.
+ *
+ * @param ctx  Context (non-NULL).
+ */
+static inline void eli_window_update_touch_pan(eli_context *ctx)
+{
+    eli_vec2 d = ctx->io.touch_pan_delta;
+    eli_window *base = ctx->touch_pan_window;
+    if (base == NULL || (d.x == 0.0f && d.y == 0.0f))
+        return;
+    if (d.y != 0.0f) {
+        eli_window *win = eli_window_wheel_target(base, 1);
+        if (win != NULL) {
+            win->scroll.y -= d.y;
+            eli_window_clamp_scroll(win);
+        }
+    }
+    if (d.x != 0.0f) {
+        eli_window *win = eli_window_wheel_target(base, 0);
+        if (win != NULL) {
+            win->scroll.x -= d.x;
+            eli_window_clamp_scroll(win);
+        }
+    }
+}
+
+/**
  * Handle a title-bar collapse toggle: a double-click on the title bar toggles
  * the collapsed state (unless ELI_WINDOW_NO_COLLAPSE). Called from eli_begin
  * while the window is hovered.
@@ -147,6 +178,10 @@ static inline void eli_window_handle_title_move(eli_context *ctx, eli_window *wi
         return;
     if (ctx->hovered_window != win)
         return;
+    if (eli_window_has_title_bar(win) &&
+        eli_is_mouse_hovering_rect(eli_rect_min(win->title_bar_rect), eli_rect_max(win->title_bar_rect),
+                                   false))
+        eli_touch_mark_draggable_hovered();   /* a finger on the title bar moves the window */
     if (!eli_is_mouse_clicked(ELI_MOUSE_BUTTON_LEFT))
         return;
 

@@ -223,6 +223,18 @@ typedef struct eli_context {
     eli_id key_owner_next[ELI_KEY_COUNT];
     bool   mouse_down_owned[ELI_MOUSE_BUTTON_COUNT]; /* press started over an elimgui window */
     bool   want_text_input_next;                     /* a text widget is active this frame */
+    eli_rect text_input_rect_next;                   /* its caret (eli_set_text_input_rect) */
+    int    text_input_flags_next;                    /* its ELI_TEXT_INPUT_* flags */
+
+    /* --- Touch (input/eli_input_touch.h) ---
+     * An item under the mouse that a drag acts on (slider, drag, splitter, resize
+     * edge, title bar, text field, drag-drop source) sets touch_draggable_hovered;
+     * eli_new_frame rolls it into _prev, which the recognizer reads to choose drag
+     * or pan. touch_pan_window is the window a pan started over (windows live until
+     * the context is destroyed, so the pointer stays valid). */
+    bool        touch_draggable_hovered;
+    bool        touch_draggable_hovered_prev;
+    eli_window *touch_pan_window;
 
     /* --- Idle / redraw (core/eli_redraw.h) ---
      * Resolved into redraw_timeout by eli_redraw_end_frame: -1 = sleep until input,
@@ -345,6 +357,11 @@ static inline eli_context *eli_create_context(void)
 
     ctx->io.config_redraw_settle_frames = 2;
     ctx->io.config_memory_compact_frames = 600;
+    ctx->io.touch_long_press_time = 0.5f;
+    ctx->io.touch_pan_threshold = 8.0f;
+    ctx->io.touch_scroll_scale = 1.0f / 65.0f;   /* ~one wheel notch (5 x 13 pt) per 65 pt */
+    ctx->io.touch_pan_scroll = true;
+    ctx->io.pinch_scale = 1.0f;
 #if defined(__APPLE__)
     ctx->io.config_mac_os_behaviors = true;
 #endif
@@ -494,6 +511,8 @@ static inline void eli_new_frame(void)
     ctx->active_id_previous_frame_has_been_edited_before = ctx->active_id_has_been_edited_before;
     ctx->hot_id_previous_frame = ctx->hot_id;
     ctx->hot_id = 0u;
+    ctx->touch_draggable_hovered_prev = ctx->touch_draggable_hovered;
+    ctx->touch_draggable_hovered = false;
     ctx->active_id_is_just_activated = false;
     ctx->active_id_has_been_edited_this_frame = false;
 }

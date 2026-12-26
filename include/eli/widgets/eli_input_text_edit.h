@@ -58,7 +58,8 @@ enum eli_input_text_flags_ {
     ELI_INPUT_TEXT_CALLBACK_ALWAYS        = 1 << 20,
     ELI_INPUT_TEXT_CALLBACK_CHAR_FILTER   = 1 << 21,
     ELI_INPUT_TEXT_CALLBACK_RESIZE        = 1 << 22,
-    ELI_INPUT_TEXT_CALLBACK_EDIT          = 1 << 23
+    ELI_INPUT_TEXT_CALLBACK_EDIT          = 1 << 23,
+    ELI_INPUT_TEXT_NO_AUTOCORRECT         = 1 << 24   /* code-like: keyboard autocorrect + auto-caps off */
 };
 
 struct eli_context;

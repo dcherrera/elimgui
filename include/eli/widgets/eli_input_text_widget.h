@@ -35,6 +35,45 @@
  * Rendering
  * ------------------------------------------------------------------------- */
 
+static inline float eli_input_text__sub_width(const char *buf, int from, int to, bool password);
+
+/** The caret as a 1-wide rect one line tall, in screen points (drawn and reported
+ *  to the platform's text input, spec §11). */
+static inline eli_rect eli_input_text__caret_rect(const eli_input_text_state *st, eli_rect frame_bb,
+                                                  const char *buf, eli_input_text_flags flags)
+{
+    const eli_style *style = eli_get_style();
+    eli_vec2 pad = style ? style->frame_padding : eli_make_vec2(0.0f, 0.0f);
+    bool password = (flags & ELI_INPUT_TEXT_PASSWORD) != 0;
+    int line_start = st->cursor;
+    while (line_start > 0 && buf[line_start - 1] != '\n')
+        line_start--;
+    int newlines = 0;
+    for (int i = 0; i < st->cursor; i++)
+        if (buf[i] == '\n')
+            newlines++;
+    float line_h = eli_get_text_line_height();
+    float cx = frame_bb.x + pad.x - st->scroll_x +
+               eli_input_text__sub_width(buf, line_start, st->cursor, password);
+    float cy = frame_bb.y + pad.y + (float)newlines * line_h;
+    return eli_make_rect(cx, cy, 1.0f, line_h);
+}
+
+/** The platform text-input flags (keyboard type, autocorrect) for a field. */
+static inline int eli_input_text__text_input_flags(eli_input_text_flags flags, bool multiline)
+{
+    int f = ELI_TEXT_INPUT_TYPE_TEXT;
+    if (flags & ELI_INPUT_TEXT_PASSWORD)
+        f = ELI_TEXT_INPUT_TYPE_PASSWORD;
+    else if (flags & (ELI_INPUT_TEXT_CHARS_DECIMAL | ELI_INPUT_TEXT_CHARS_SCIENTIFIC))
+        f = ELI_TEXT_INPUT_TYPE_NUMBER;
+    if (flags & ELI_INPUT_TEXT_NO_AUTOCORRECT)
+        f |= ELI_TEXT_INPUT_NO_AUTOCORRECT | ELI_TEXT_INPUT_NO_AUTOCAPS;
+    if (multiline)
+        f |= ELI_TEXT_INPUT_MULTILINE;
+    return f;
+}
+
 /** Pixel width of buf[from,to), rendering as asterisks when password is set. */
 static inline float eli_input_text__sub_width(const char *buf, int from, int to, bool password)
 {
@@ -125,17 +164,8 @@ static inline void eli_input_text__render(const eli_input_text_state *st, eli_re
         /* Wake the loop at the next blink edge (on at [0, 0.8), off at [0.8, 1.2)). */
         eli_request_redraw_after((float)((blink ? 0.80 : 1.20) - phase) + 0.001f);
         if (blink) {
-            int line_start = st->cursor;
-            while (line_start > 0 && buf[line_start - 1] != '\n')
-                line_start--;
-            int newlines = 0;
-            for (int i = 0; i < st->cursor; i++)
-                if (buf[i] == '\n')
-                    newlines++;
-            float cx = text_pos.x + eli_input_text__sub_width(buf, line_start, st->cursor, password);
-            float cy = text_pos.y + (float)newlines * eli_get_text_line_height();
-            eli_draw_list_add_line(dl, eli_make_vec2(cx, cy),
-                                   eli_make_vec2(cx, cy + eli_get_text_line_height()),
+            eli_rect c = eli_input_text__caret_rect(st, frame_bb, buf, flags);
+            eli_draw_list_add_line(dl, eli_make_vec2(c.x, c.y), eli_make_vec2(c.x, c.y + c.h),
                                    eli_get_color_u32(ELI_COL_TEXT, 1.0f), 1.0f);
         }
     }
@@ -352,8 +382,12 @@ static inline bool eli_input_text_impl(const char *label, const char *hint, char
         deactivate = true;
     if (is_active && !deactivate) {
         eli_input_text__claim_keys(id, flags);    /* app shortcuts yield while typing */
-        if (!read_only)
+        if (!read_only) {
             eli_input_mark_text_input_active();
+            eli_set_text_input_flags(eli_input_text__text_input_flags(flags, multiline));
+        }
+        if (hovered)
+            eli_touch_mark_draggable_hovered();   /* a finger on the field being edited selects */
     }
 
     if (callback != NULL && (flags & (ELI_INPUT_TEXT_CALLBACK_ALWAYS | ELI_INPUT_TEXT_CALLBACK_EDIT))
@@ -363,6 +397,8 @@ static inline bool eli_input_text_impl(const char *label, const char *hint, char
 
     if (is_active)
         eli_input_text__update_scroll(st, frame_bb, buf, flags);
+    if (is_active && !deactivate && !read_only)
+        eli_set_text_input_rect(eli_input_text__caret_rect(st, frame_bb, buf, flags));
 
     eli_render_nav_highlight(frame_bb, id);
     eli_input_text__render(st, frame_bb, buf, len, hint, flags, is_active, multiline);

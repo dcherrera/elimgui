@@ -2,8 +2,9 @@
 /* Copyright (C) 2026 David (Corey) Herrera */
 /**
  * @file eli_input_routing.h
- * @brief Shortcut routing, per-key ownership, and the capture-intent outputs
- *        (io.want_capture_mouse / want_capture_keyboard / want_text_input).
+ * @brief Shortcut routing, per-key ownership, the capture-intent outputs
+ *        (io.want_capture_mouse / want_capture_keyboard / want_text_input) and
+ *        text input for the platform (caret rect, keyboard flags, the driver hook).
  *
  * Routes for eli_shortcut_ex (spec §9.3, D15):
  *   - ELI_INPUT_ROUTE_FOCUSED (default, eli_shortcut): fires when the calling
@@ -132,6 +133,77 @@ static inline void eli_input_mark_text_input_active(void)
 }
 
 /**
+ * A custom text widget (an editor, a terminal) that has focus calls this each
+ * frame with its caret: text input is wanted this frame and the platform keeps
+ * its keyboard / IME window at the caret (io.text_input_rect, spec §11).
+ *
+ * @param caret_rect  The caret in screen points (x, y = top-left; h = line height).
+ *
+ * Thread-safe: no  Reentrant: yes
+ */
+static inline void eli_set_text_input_rect(eli_rect caret_rect)
+{
+    eli_context *ctx = eli_get_current_context();
+    if (!ctx)
+        return;
+    ctx->want_text_input_next = true;
+    ctx->text_input_rect_next = caret_rect;
+}
+
+/**
+ * Choose the keyboard for this frame's text input: an ELI_TEXT_INPUT_TYPE_* OR'd
+ * with ELI_TEXT_INPUT_NO_AUTOCORRECT / _NO_AUTOCAPS / _MULTILINE (io.text_input_flags).
+ * input_text sets it from its own flags; custom widgets call it with
+ * eli_set_text_input_rect (a terminal wants NO_AUTOCORRECT | NO_AUTOCAPS).
+ *
+ * Thread-safe: no  Reentrant: yes
+ */
+static inline void eli_set_text_input_flags(int flags)
+{
+    eli_context *ctx = eli_get_current_context();
+    if (ctx)
+        ctx->text_input_flags_next = flags;
+}
+
+/**
+ * The backend reports the on-screen keyboard shown or hidden
+ * (io.screen_keyboard_visible); a change builds a frame so the app can relayout.
+ *
+ * Thread-safe: no  Reentrant: yes
+ */
+static inline void eli_io_set_screen_keyboard_visible(bool visible)
+{
+    eli_io *io = eli_get_io();
+    if (!io || io->screen_keyboard_visible == visible)
+        return;
+    io->screen_keyboard_visible = visible;
+    eli_request_redraw();
+}
+
+/** Hand this frame's text-input state to the platform driver when it changed. */
+static inline void eli_input__update_platform_text_input(eli_io *io)
+{
+    eli_text_input_data d;
+    memset(&d, 0, sizeof(d));
+    d.want = io->want_text_input;
+    d.show_screen_keyboard = d.want && io->config_screen_keyboard == ELI_SCREEN_KEYBOARD_AUTO;
+    if (d.want) {
+        d.rect = io->text_input_rect;
+        d.flags = io->text_input_flags;
+    }
+    const eli_text_input_data *s = &io->text_input_sent;
+    bool same = io->text_input_sent_valid && s->want == d.want &&
+                s->show_screen_keyboard == d.show_screen_keyboard && s->flags == d.flags &&
+                s->rect.x == d.rect.x && s->rect.y == d.rect.y && s->rect.w == d.rect.w &&
+                s->rect.h == d.rect.h;
+    if (same || !io->platform_set_text_input_fn)
+        return;
+    io->text_input_sent = d;
+    io->text_input_sent_valid = true;
+    io->platform_set_text_input_fn(io->platform_user_data, &d);
+}
+
+/**
  * Begin-frame roll: last frame's key claims become this frame's owners. Called
  * by eli_frame_begin after the input update.
  *
@@ -153,8 +225,9 @@ static inline void eli_input_routing_new_frame(void)
  *                           or a button is held that was pressed over one (a drag
  *                           that started in the app stays the app's);
  *   want_capture_keyboard = an item active;
- *   want_text_input       = a text widget active.
- * Called by eli_frame_end.
+ *   want_text_input       = a text widget active, with text_input_rect (its caret)
+ *                           and text_input_flags (its keyboard).
+ * Then io.platform_set_text_input_fn hears of any change. Called by eli_frame_end.
  *
  * Thread-safe: no  Reentrant: no
  */
@@ -176,12 +249,17 @@ static inline void eli_input_update_capture_flags(void)
     io->want_capture_mouse = any_down ? held_owned : ctx->hovered_window != NULL;
     io->want_capture_keyboard = ctx->active_id != 0u;
     io->want_text_input = ctx->want_text_input_next;
+    io->text_input_rect = io->want_text_input ? ctx->text_input_rect_next : eli_make_rect(0, 0, 0, 0);
+    io->text_input_flags = io->want_text_input ? ctx->text_input_flags_next : 0;
     ctx->want_text_input_next = false;
+    ctx->text_input_rect_next = eli_make_rect(0, 0, 0, 0);
+    ctx->text_input_flags_next = 0;
     if (io->want_capture_mouse_next_frame != ELI_CAPTURE_OVERRIDE_NONE)
         io->want_capture_mouse = io->want_capture_mouse_next_frame == ELI_CAPTURE_OVERRIDE_TRUE;
     if (io->want_capture_keyboard_next_frame != ELI_CAPTURE_OVERRIDE_NONE)
         io->want_capture_keyboard =
             io->want_capture_keyboard_next_frame == ELI_CAPTURE_OVERRIDE_TRUE;
+    eli_input__update_platform_text_input(io);
 }
 
 #endif /* ELI_INTERACTION_ELI_INPUT_ROUTING_H */

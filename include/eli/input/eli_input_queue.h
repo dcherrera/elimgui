@@ -17,16 +17,17 @@
 #include "../util/eli_mem.h"
 
 /**
- * Make room for one more event, doubling the heap queue as needed.
+ * Make room for `need` events in all, doubling the heap queue as needed.
  *
  * @return false if the queue could not grow (out of memory).
  */
-static inline bool eli_input__queue_reserve(eli_io *io)
+static inline bool eli_input__queue_reserve_to(eli_io *io, int need)
 {
-    if (io->input_events_count < io->input_events_capacity)
+    if (need <= io->input_events_capacity)
         return true;
-    int cap = io->input_events_capacity > 0 ? io->input_events_capacity * 2
-                                            : ELI_INPUT_EVENT_QUEUE_SIZE;
+    int cap = io->input_events_capacity > 0 ? io->input_events_capacity : ELI_INPUT_EVENT_QUEUE_SIZE;
+    while (cap < need)
+        cap *= 2;
     eli_input_event *grown = (eli_input_event *)eli_mem_realloc(
         io->input_events, (size_t)io->input_events_capacity * sizeof(*grown),
         (size_t)cap * sizeof(*grown));
@@ -35,6 +36,12 @@ static inline bool eli_input__queue_reserve(eli_io *io)
     io->input_events = grown;
     io->input_events_capacity = cap;
     return true;
+}
+
+/** Make room for one more event. @return false if the queue could not grow. */
+static inline bool eli_input__queue_reserve(eli_io *io)
+{
+    return eli_input__queue_reserve_to(io, io->input_events_count + 1);
 }
 
 /**

@@ -62,7 +62,7 @@ need finer control; `eli_frame_begin`/`eli_frame_end` are the recommended compos
 | 1 | [Core Types](core-types.md) | Vectors, rects, colors, ids, enums, IO, style, context, and the frame lifecycle |
 | 2 | [Draw System](draw-system.md) | Draw lists, primitives, path API, clip/texture stacks, primitive reservation, and channels |
 | 3 | [Font System](font-system.md) | Font atlas (stb_truetype), embedded default font, glyph ranges, text rendering, font stack |
-| 4 | [Input System](input-system.md) | Mouse, keyboard, text input, shortcuts, clipboard, and backend event integration |
+| 4 | [Input System](input-system.md) | Mouse, keyboard, text input, shortcuts, clipboard, touch, on-screen keyboard, and backend event integration |
 | 5 | [ID System](id-system.md) | ID hashing (CRC32, `##`/`###`), ID stack, active/hot id, key/value storage |
 | 6 | [Style System](style-system.md) | Themes, style color/var stacks, item flags, color conversion utilities |
 | 7 | [Windows](windows.md) | Window lifecycle, interaction (move/resize/collapse), child windows, scrolling, state queries |
