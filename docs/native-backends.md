@@ -76,12 +76,15 @@ so either can be replaced alone.
 | `sdl3/eli_sdl3_metal.h` | CAMetalLayer drawable count / size from C via the ObjC runtime (used by the renderer; Apple links libobjc) |
 | `sdl3/eli_sdl3_live.h` | Live widgets as Core Animation layers on the CAMetalLayer (macOS; [live-widgets.md](live-widgets.md)); no-op elsewhere |
 | `sdl3/eli_sdl3_keymap.h` | SDL keycode/scancode -> `eli_key` (used by the platform header) |
+| `sdl3/eli_sdl3_touch.h` | Direct-touch fingers, pen source, trackpad pinch -> the touch recognizer (used by the platform header) |
+| `sdl3/eli_sdl3_text_input.h` | The text-input driver: start/stop SDL text input with the field, caret area, keyboard type (used by the platform header) |
 | `sdl3/eli_sdl3_quit_signals.h` | Optional: SIGINT/SIGTERM wake an idle loop with `SDL_EVENT_QUIT` (POSIX) |
 
 ### Platform API
 
 ```c
-bool eli_sdl3_platform_init(SDL_Window *window);   /* clipboard + open-URL callbacks, starts text input */
+bool eli_sdl3_platform_init(SDL_Window *window);   /* clipboard + open-URL callbacks, text input */
+void eli_sdl3_platform_text_input(void *user_data, const eli_text_input_data *data); /* default driver */
 void eli_sdl3_platform_shutdown(void);
 bool eli_sdl3_platform_process_event(const SDL_Event *e); /* true = consumed (build a frame) */
 void eli_sdl3_platform_new_frame(void);   /* display size (points), fb scale (density), dt */
@@ -93,9 +96,21 @@ void eli_sdl3_platform_set_run_timers_while_hidden(bool); /* default false; call
 
 - Mouse buttons SDL 1/3/2/X1/X2 -> eli 0/1/2/3/4; wheel `(-x, y)` like the web glue.
 - Keys: keypad and punctuation by scancode, named keys/letters/digits by keycode.
-- Text: `SDL_EVENT_TEXT_INPUT` -> `eli_io_add_input_characters_utf8`. Text input is
-  started once at init (desktop). want_text_input-driven start/stop, the IME rect and
-  the on-screen keyboard are later phases.
+- Text: `SDL_EVENT_TEXT_INPUT` -> `eli_io_add_input_characters_utf8`.
+- Text input (`sdl3/eli_sdl3_text_input.h`): where `SDL_HasScreenKeyboardSupport()`
+  (iOS, Android) and `config_screen_keyboard` is AUTO, init installs
+  `eli_sdl3_platform_text_input` as `io.platform_set_text_input_fn`: SDL text input
+  starts with the focused field (`SDL_StartTextInputWithProperties`: type, caps,
+  autocorrect, multiline), its caret is `SDL_SetTextInputArea`, and it stops when the
+  field lets go. Elsewhere (desktop, Ubuntu Touch) or when the app set its own driver,
+  text input starts once at init and stays on for the hardware keyboard, as before.
+  `SDL_EVENT_SCREEN_KEYBOARD_SHOWN/HIDDEN` -> `io.screen_keyboard_visible` (SDL >= 3.4).
+- Touch (`sdl3/eli_sdl3_touch.h`; set `SDL_HINT_TOUCH_MOUSE_EVENTS` to `"0"` before
+  `SDL_Init`): fingers on direct touch screens -> `eli_io_add_touch_event` (normalized
+  × window size). Indirect devices (a trackpad seen as touches) and SDL's pen/mouse-made
+  touches are ignored; mouse events from `SDL_TOUCH_MOUSEID` are dropped. A pen drives
+  the mouse with `io.mouse_source = PEN`. `SDL_EVENT_PINCH_UPDATE` (trackpad, SDL >= 3.4)
+  -> `eli_io_add_pinch_event` at the mouse, ignored while a finger is down.
 - Focus lost releases every held key and mouse button; mouse leaving the window sends
   an invalid mouse position.
 - Clipboard: `SDL_GetClipboardText` result is cached and `SDL_free`d on the next get
@@ -404,6 +419,25 @@ number of failures:
 Also clean under ASan + UBSan (`elimgui_sdl3_debug --input-selftest`) on both. Linux ran
 on SDL's `offscreen` driver, whose clipboard is SDL-internal: X11/Wayland selections and
 real CJK IMEs are unverified.
+
+`./build.sh sdl3-test` (headless: SDL's `dummy` video driver, hidden window) checks the
+touch/pen/text-input wiring: desktop keeps text input on with no driver, touch-made
+mouse events and indirect touches are dropped, a pen is PEN, the driver starts text
+input with the caret area and stops it, keyboard shown/hidden and trackpad pinch reach
+io. A direct touch screen cannot be faked through SDL's public API; the recognizer is
+covered by `tests/unit/test_touch.c`. `tests/probe/red_proof_touch.sh` proves each test
+can fail.
+
+## Ubuntu Touch (Argus mobile)
+
+- SDL3 runs as a Wayland client under Lomiri/Mir. SDL reports no on-screen keyboard
+  there, so the backend keeps SDL text input on (hardware keyboards) and installs no
+  driver. The app supplies its own `io.platform_set_text_input_fn` that asks Maliit (the
+  system keyboard) over its D-Bus protocol to show with the field's type and caret rect;
+  committed text comes back as `eli_io_add_input_characters_utf8`, and Maliit's keyboard
+  rect drives `eli_io_set_screen_keyboard_visible`.
+- Touch: `SDL_HINT_TOUCH_MOUSE_EVENTS = "0"`; Mir's touch screen is a direct device, so
+  fingers reach the recognizer. Unverified on billie2 until the Argus mobile device gate.
 
 ---
 

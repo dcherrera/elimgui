@@ -183,6 +183,61 @@ Computed at `eli_frame_end` (next-frame overrides still win):
 | `io.want_capture_keyboard` | an item is active |
 | `io.want_text_input` | a text widget is active (backends start/stop IME/keyboards from it) |
 
+## Touch (`input/eli_input_touch.h`)
+
+The backend pushes raw fingers (window points); the library turns them into mouse,
+scroll, wheel and pinch at begin-frame, in queue order. Mouse-only apps see no change.
+
+```c
+void eli_io_add_touch_event(uint64_t finger_id, eli_touch_phase phase, float x, float y);
+void eli_io_add_mouse_source_event(eli_mouse_source src);   /* MOUSE / PEN; queued on change only */
+void eli_io_add_pinch_event(float scale, float cx, float cy); /* trackpad pinch: factor since last */
+void eli_set_item_touch_draggable(void);   /* custom drag widget: after the item */
+```
+
+| Fingers | Result |
+|---|---|
+| 1 down | mouse moves there (`io.mouse_source = TOUCH`); left is not pressed yet |
+| 1 up before moving | tap: left down + up at the press (a click on release), then no hover |
+| 1 held still `touch_long_press_time` (0.5 s) | right down + up (context menus); no left click |
+| 1 moves `touch_pan_threshold` (8 pt), press on a draggable item | left down at the press, then a normal drag |
+| 1 moves, press elsewhere | pan: the window under the press scrolls with the finger (`io.touch_pan_delta`, no inertia); left never goes down |
+| 2+ | centroid → wheel (`touch_scroll_scale`, 1/65 notch per pt); distance ratio → `io.pinch_scale`; a pending tap is dropped |
+| cancel | everything released, no click |
+
+- **Draggable** = the item under the press in the frame built with the mouse there:
+  sliders, drags, resize edges, title bars, the field being edited, drag-drop sources,
+  reorderable tabs, dock tabs and separators. A move that crosses the threshold before
+  that frame exists waits in the queue one frame.
+- With the touch source a button waits for the frame after a move (no hover before a
+  finger lands; a drag's last move is not lost to its release).
+- `io.touch_pan_scroll = false` makes every 1-finger move a mouse drag.
+- Outputs: `io.mouse_source`, `io.pinch_scale` (per frame, 1 = none), `io.pinch_center`,
+  `io.touch_active_count`, `io.touch_pan_delta`, `io.touch_panning`. Pinch is reported,
+  not acted on.
+- Long-press wakes an idle loop through `eli_request_redraw_after`.
+
+## Text input and the on-screen keyboard
+
+Computed with the capture outputs at `eli_frame_end`:
+
+| Field | Meaning |
+|---|---|
+| `io.text_input_rect` | the caret of the field wanting text (points; 1 wide, a line tall) |
+| `io.text_input_flags` | `ELI_TEXT_INPUT_TYPE_TEXT / NUMBER / PASSWORD` \| `NO_AUTOCORRECT`, `NO_AUTOCAPS`, `MULTILINE` |
+| `io.screen_keyboard_visible` | set by the backend (`eli_io_set_screen_keyboard_visible`) |
+| `io.config_screen_keyboard` | `ELI_SCREEN_KEYBOARD_AUTO` (default) or `_NEVER` |
+
+- `input_text` sets them: `CHARS_DECIMAL`/`SCIENTIFIC` → NUMBER, `PASSWORD` → PASSWORD,
+  multiline → MULTILINE, new `ELI_INPUT_TEXT_NO_AUTOCORRECT` → no autocorrect, no
+  auto-caps (code, commands).
+- A custom text widget with focus calls `eli_set_text_input_rect(caret)` (and
+  `eli_set_text_input_flags(f)`) each frame.
+- `io.platform_set_text_input_fn(user_data, const eli_text_input_data *)` is called when
+  any of want / show keyboard / rect / flags changed. The SDL3 backend installs its
+  driver where SDL has an on-screen keyboard; an app can supply its own (Ubuntu Touch:
+  Maliit over D-Bus).
+
 ## Example
 
 ```c

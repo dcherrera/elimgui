@@ -244,6 +244,8 @@ static inline void eli_dock__render_tab_bar(eli_context *ctx, eli_window *win)
 
         eli_id tab_id = eli_dock__tab_active_id(node, wid);
         bool over = eli_is_mouse_hovering_rect(eli_rect_min(tr), eli_rect_max(tr), false);
+        if (over)
+            eli_touch_mark_draggable_hovered();   /* a finger on a tab undocks it */
         if (over && clicked) {
             node->selected_window_id = wid;
             eli_set_active_id(tab_id);

@@ -16,6 +16,7 @@
 
 #include "eli_types.h"
 #include "eli_enums.h"
+#include "eli_touch_types.h"
 
 /* Opaque font types are owned by the font phase; IO only stores pointers. */
 typedef struct eli_font eli_font;
@@ -47,7 +48,11 @@ typedef enum eli_input_event_type {
     ELI_INPUT_EVENT_TYPE_MOUSE_BUTTON,
     ELI_INPUT_EVENT_TYPE_MOUSE_WHEEL,
     ELI_INPUT_EVENT_TYPE_KEY,
-    ELI_INPUT_EVENT_TYPE_TEXT
+    ELI_INPUT_EVENT_TYPE_TEXT,
+    ELI_INPUT_EVENT_TYPE_MOUSE_SOURCE,  /* io.mouse_source changes */
+    ELI_INPUT_EVENT_TYPE_TOUCH,         /* raw finger; the recognizer turns it into the rest */
+    ELI_INPUT_EVENT_TYPE_TOUCH_PAN,     /* 1-finger pan delta (points) */
+    ELI_INPUT_EVENT_TYPE_PINCH          /* pinch scale factor + centre */
 } eli_input_event_type;
 
 /**
@@ -63,6 +68,10 @@ typedef struct eli_input_event {
         struct { float x, y; } mouse_wheel;
         struct { int key; bool down; float analog_value; } key;
         struct { uint32_t c; } text;   /* one UTF-32 code point */
+        struct { int source; } mouse_source;
+        struct { uint64_t finger_id; int phase; float x, y; } touch;
+        struct { float dx, dy; } pan;
+        struct { float scale, cx, cy; } pinch;
     } data;
 } eli_input_event;
 
@@ -103,6 +112,19 @@ typedef struct eli_io {
      * web glue sets it from the browser's platform. */
     bool config_mac_os_behaviors;
 
+    /* Touch recognizer tunables (spec §10; defaults set by eli_create_context):
+     * a still finger held touch_long_press_time seconds is a right click; a move of
+     * touch_pan_threshold points starts a drag or a pan; touch_scroll_scale turns
+     * 2-finger movement (points) into wheel units; touch_pan_scroll off makes every
+     * 1-finger move a mouse drag. */
+    float touch_long_press_time;
+    float touch_pan_threshold;
+    float touch_scroll_scale;
+    bool touch_pan_scroll;
+
+    /* On-screen keyboard policy (spec §11): AUTO shows it while text input is wanted. */
+    eli_screen_keyboard config_screen_keyboard;
+
     /* --- Capability / behavior flags --- */
     eli_config_flags config_flags;
     eli_backend_flags backend_flags;
@@ -137,6 +159,20 @@ typedef struct eli_io {
     bool nav_active;
     bool nav_visible;
     float framerate;
+
+    /* --- Touch outputs (written at begin-frame by the recognizer) --- */
+    eli_mouse_source mouse_source;   /* what drives the mouse this frame */
+    float pinch_scale;               /* this frame's pinch factor (1 = none) */
+    eli_vec2 pinch_center;           /* centre of the last pinch event */
+    int touch_active_count;          /* fingers down */
+    eli_vec2 touch_pan_delta;        /* this frame's 1-finger pan (points), applied as scroll */
+    bool touch_panning;              /* a 1-finger pan is in progress */
+
+    /* --- Text input outputs (end of frame; spec §11) --- */
+    eli_rect text_input_rect;        /* caret of the field wanting text (points) */
+    int text_input_flags;            /* ELI_TEXT_INPUT_TYPE_* | ELI_TEXT_INPUT_* */
+    bool screen_keyboard_visible;    /* set by the backend (eli_io_set_screen_keyboard_visible) */
+
     int metrics_render_vertices;
     int metrics_dropped_vertices; /* refused by the 16-bit index guard this frame */
     int metrics_render_indices;
@@ -213,6 +249,16 @@ typedef struct eli_io {
      * callback falls back to the host page's window.open. */
     bool (*platform_open_url_fn)(void *user_data, const char *url);
     void *platform_user_data;
+    /* Text-input driver: called at the end of a frame when eli_text_input_data
+     * changed (want, keyboard shown, caret rect, flags). A backend installs its
+     * default; an app may supply its own keyboard (e.g. Maliit over D-Bus). */
+    void (*platform_set_text_input_fn)(void *user_data, const eli_text_input_data *data);
+
+    /* --- Internal state (input phase) --- */
+    eli_touch_state touch;                    /* the touch recognizer */
+    int mouse_source_queued;                  /* last eli_mouse_source pushed to the queue */
+    eli_text_input_data text_input_sent;      /* last data handed to the driver */
+    bool text_input_sent_valid;
 } eli_io;
 
 #endif /* ELI_CORE_ELI_IO_H */

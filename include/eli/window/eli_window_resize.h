@@ -19,6 +19,7 @@
 #define ELI_WINDOW_ELI_WINDOW_RESIZE_H
 
 #include "eli_window_internal.h"
+#include "../input/eli_input_touch.h"
 
 /* Minimum side (px) of the bottom-right grip and of each corner zone; grows with
  * the font (font size * 1.35, as Dear ImGui). */
@@ -185,6 +186,8 @@ static inline int eli_window_update_manual_resize(eli_context *ctx, eli_window *
     bool held = (eli_get_active_id() == eli_window_resize_id(win));
     eli_keep_alive_id(eli_window_resize_id(win));   /* the grip is no item: drawn, a held drag stays active */
     int hovered = held ? 0 : eli_window_hovered_resize_edges(ctx, win);
+    if (hovered != 0)
+        eli_touch_mark_draggable_hovered();   /* a finger on an edge resizes */
     if (hovered != 0 && eli_is_mouse_clicked(ELI_MOUSE_BUTTON_LEFT)) {
         eli_window_begin_resize_drag(win, hovered, io->mouse_pos);
         held = true;

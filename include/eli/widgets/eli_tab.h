@@ -589,6 +589,8 @@ static inline bool eli_tab__item_ex(eli_tab_bar *bar, const char *label, bool *p
                                          : ELI_BUTTON_PRESSED_ON_CLICK;
     bool hovered = false, held = false;
     bool pressed = eli_button_behavior(bb, id, &hovered, &held, tab_button_flags);
+    if (hovered && (bar->flags & ELI_TAB_BAR_REORDERABLE))
+        eli_touch_mark_draggable_hovered();   /* a finger on a reorderable tab moves it */
     if (pressed && !is_tab_button)
         bar->next_selected_tab_id = id;
 

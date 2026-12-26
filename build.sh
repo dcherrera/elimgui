@@ -37,6 +37,7 @@ usage() {
     echo "  sdl3-example-debug  Same at -O0 -g with ASan/UBSan -> elimgui_sdl3_debug"
     echo "                      ELI_SDL3_STATIC=1 links the static SDL3 from 'sdl3-deps'"
     echo "  sdl3-deps           Build SDL3 from source as a static lib into examples/sdl3/build/deps"
+    echo "  sdl3-test           Build + run tests/sdl3 (the SDL3 backend, headless: dummy video driver)"
     echo "  clean     Remove build artifacts"
     echo "  serve     Build + serve the cheatsheet and open it in the browser"
     echo "            (use 'serve demo.html' for the widget demo)"
@@ -99,6 +100,25 @@ sdl3_pkg_flags() {
     else
         pkg-config --cflags --libs sdl3
     fi
+}
+
+# run_sdl3_tests — build and run each tests/sdl3/*.c against SDL3 (headless: the
+# dummy video driver and hidden windows; nothing is shown).
+run_sdl3_tests() {
+    local sdl_flags host_cc="${CC_HOST:-cc}" out_dir="${SCRIPT_DIR}/tests/build/sdl3" failed=0
+    sdl_flags="$(sdl3_pkg_flags)" || { echo "SDL3 not found (pkg-config sdl3)"; return 1; }
+    mkdir -p "${out_dir}"
+    for src in "${SCRIPT_DIR}"/tests/sdl3/*.c; do
+        local bin="${out_dir}/$(basename "${src}" .c)"
+        # shellcheck disable=SC2086
+        "${host_cc}" -std=c11 -g -Wall -Wextra -Werror -DELI_LIBC_SYSTEM -DELI_SHARED_STATE -DELI_IMPLEMENTATION \
+            -I"${SCRIPT_DIR}/include" -I"${SCRIPT_DIR}/vendor" -I"${SCRIPT_DIR}/backends" -I"${SCRIPT_DIR}/tests" \
+            "${src}" ${sdl_flags} -lm -o "${bin}" || { failed=1; continue; }
+        echo "=== $(basename "${bin}") ==="
+        "${bin}" || failed=1
+    done
+    [[ ${failed} -eq 0 ]] && echo "SDL3 tests: ALL GREEN"
+    return ${failed}
 }
 
 # build_sdl3_example <mode> — mode is "release" or "debug".
@@ -196,6 +216,9 @@ case "${1:-help}" in
         ;;
     sdl3-deps)
         build_sdl3_deps
+        ;;
+    sdl3-test)
+        run_sdl3_tests
         ;;
     test)
         shift || true

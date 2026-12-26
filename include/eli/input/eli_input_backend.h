@@ -22,6 +22,7 @@
 #include "eli_input_keyboard.h"
 #include "eli_input_queue.h"
 #include "eli_input_text.h"
+#include "eli_input_touch.h"
 
 /* Default input tunables (mirror Dear ImGui's ImGuiIO defaults). */
 #define ELI_INPUT_DEFAULT_DOUBLE_CLICK_TIME     0.30f
@@ -207,6 +208,18 @@ static inline void eli_input__apply_event(eli_io *io, const eli_input_event *e)
     case ELI_INPUT_EVENT_TYPE_TEXT:
         eli_io_push_input_char(io, e->data.text.c);
         break;
+    case ELI_INPUT_EVENT_TYPE_MOUSE_SOURCE:
+        io->mouse_source = (eli_mouse_source)e->data.mouse_source.source;
+        break;
+    case ELI_INPUT_EVENT_TYPE_TOUCH_PAN:
+        io->touch_pan_delta.x += e->data.pan.dx;
+        io->touch_pan_delta.y += e->data.pan.dy;
+        break;
+    case ELI_INPUT_EVENT_TYPE_PINCH:
+        io->pinch_scale *= e->data.pinch.scale;
+        io->pinch_center = eli_make_vec2(e->data.pinch.cx, e->data.pinch.cy);
+        break;
+    case ELI_INPUT_EVENT_TYPE_TOUCH:   /* translated by the drain, never applied raw */
     case ELI_INPUT_EVENT_TYPE_NONE:
     default:
         break;
@@ -231,17 +244,31 @@ static inline void eli_input__apply_event(eli_io *io, const eli_input_event *e)
  * both arrive before one frame (the app was busy for longer than the press) are then a
  * click on that frame, where it was pressed, and a release on the next; applied in one
  * go the release overwrote the press and the click was lost.
+ *
+ * Raw touch events are turned into mouse/pan/wheel/pinch events in place when
+ * the drain reaches them (eli_input_touch.h), so they follow the same rules; one
+ * the recognizer cannot decide yet stops the drain until the next frame. With the
+ * touch source a button also waits for the frame after a move (a finger has no
+ * hover before it lands, and a drag's last move is not swallowed by its release;
+ * Dear ImGui #2702).
  */
 static inline void eli_input_process_events(eli_io *io)
 {
     for (int k = 0; k < ELI_KEY_COUNT; k++)
         io->key_pressed_this_frame[k] = false;
 
+    eli_touch_begin_frame(io);
     bool trickle = !io->config_input_trickle_disabled;
-    bool key_seen = false, text_seen = false;
+    bool key_seen = false, text_seen = false, moved = false;
     unsigned buttons_changed = 0u;   /* bit b: button b went down or up this frame */
     int i = 0;
     for (; i < io->input_events_count; i++) {
+        if (io->input_events[i].type == ELI_INPUT_EVENT_TYPE_TOUCH) {
+            if (eli_touch_translate(io, i) < 0)
+                break;
+            i--;                         /* look at what now sits at i */
+            continue;
+        }
         const eli_input_event *e = &io->input_events[i];
         bool button = e->type == ELI_INPUT_EVENT_TYPE_MOUSE_BUTTON &&
                       eli_mouse_button_is_valid(e->data.mouse_button.button);
@@ -249,8 +276,10 @@ static inline void eli_input_process_events(eli_io *io)
         if (trickle && ((e->type == ELI_INPUT_EVENT_TYPE_KEY && text_seen) ||
                         (e->type == ELI_INPUT_EVENT_TYPE_TEXT && key_seen) ||
                         (buttons_changed & bit) ||
-                        (e->type == ELI_INPUT_EVENT_TYPE_MOUSE_POS && buttons_changed)))
+                        (e->type == ELI_INPUT_EVENT_TYPE_MOUSE_POS && buttons_changed) ||
+                        (button && moved && io->mouse_source == ELI_MOUSE_SOURCE_TOUCH)))
             break;
+        moved = moved || e->type == ELI_INPUT_EVENT_TYPE_MOUSE_POS;
         key_seen = key_seen || e->type == ELI_INPUT_EVENT_TYPE_KEY;
         text_seen = text_seen || e->type == ELI_INPUT_EVENT_TYPE_TEXT;
         if (button && io->mouse_down[e->data.mouse_button.button] != e->data.mouse_button.down)
@@ -263,6 +292,7 @@ static inline void eli_input_process_events(eli_io *io)
         eli_request_redraw();  /* deferred events need another frame */
     }
     io->input_events_count = left;
+    eli_touch_end_drain(io);
 }
 
 /** Derive per-frame mouse state (delta, clicked/released, counts, durations). */
@@ -416,6 +446,8 @@ static inline void eli_input_update_end_frame(void)
     io->mouse_pos_prev = io->mouse_pos;
     io->mouse_wheel = 0.0f;
     io->mouse_wheel_h = 0.0f;
+    io->pinch_scale = 1.0f;
+    io->touch_pan_delta = eli_make_vec2(0.0f, 0.0f);
     io->input_queue_characters_count = 0;
 }
 
