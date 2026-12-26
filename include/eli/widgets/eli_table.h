@@ -17,8 +17,8 @@
  *
  * @status Phase 19 table lifecycle in use.
  * @issues None
- * @todo Independent table scrolling (scroll child + frozen rows/cols) and angled
- *       header rendering are simplified; see the notes on the relevant functions.
+ * @todo Frozen columns under SCROLL_X and angled header rendering are simplified;
+ *       see the notes on the relevant functions.
  */
 #ifndef ELI_WIDGETS_ELI_TABLE_H
 #define ELI_WIDGETS_ELI_TABLE_H
@@ -29,6 +29,7 @@
 
 #include "../draw/eli_draw.h"
 #include "../layout/eli_layout.h"
+#include "../window/eli_window_child.h"
 
 #include "../core/eli_platform.h"
 #include "../core/eli_context.h"
@@ -42,6 +43,12 @@ static inline float eli_table__clip_bottom(const eli_table *table)
 {
     const eli_window *win = table->inner_window;
     return win->clip_rect.y + win->clip_rect.h;
+}
+
+/** @return true when the current row scrolls under pinned frozen rows (a body row). */
+static inline bool eli_table__is_body_row(const eli_table *table)
+{
+    return table->is_pinned && table->current_row >= table->freeze_rows;
 }
 
 /** Move the window layout cursor into column `column_n` and push its clip rect. */
@@ -64,7 +71,10 @@ static inline void eli_table__begin_cell(eli_table *table, int column_n)
 
     eli_draw_list *dl = &win->draw_list;
     float clip_bottom = eli_table__clip_bottom(table);
-    eli_draw_list_push_clip_rect(dl, eli_make_vec2(c->clip_min_x, table->row_pos_y1),
+    float clip_top = table->row_pos_y1;
+    if (eli_table__is_body_row(table) && clip_top < table->pin_bottom)
+        clip_top = table->pin_bottom;   /* scrolled under the pinned rows: hidden there */
+    eli_draw_list_push_clip_rect(dl, eli_make_vec2(c->clip_min_x, clip_top),
                                  eli_make_vec2(c->clip_max_x, clip_bottom), false);
     table->is_cell_open = true;
 }
@@ -96,6 +106,12 @@ static inline void eli_table__end_cell(eli_table *table)
 /** Draw one row's backgrounds (striping, header, overrides, cell) into the bg channel. */
 static inline void eli_table__draw_row_bg(eli_table *table, float row_top, float row_bottom)
 {
+    if (eli_table__is_body_row(table)) {
+        if (row_bottom <= table->pin_bottom)
+            return;   /* wholly under the pinned rows */
+        if (row_top < table->pin_bottom)
+            row_top = table->pin_bottom;
+    }
     eli_draw_list *dl = &table->inner_window->draw_list;
     eli_vec2 rmin = eli_make_vec2(table->work_min_x, row_top);
     eli_vec2 rmax = eli_make_vec2(table->columns_right_x, row_bottom);
@@ -147,7 +163,8 @@ static inline void eli_table__end_row(eli_table *table)
 
     eli_table__draw_row_bg(table, row_top, row_bottom);
 
-    if (table->flags & ELI_TABLE_BORDERS_INNER_H) {
+    bool under_pin = eli_table__is_body_row(table) && row_bottom <= table->pin_bottom;
+    if ((table->flags & ELI_TABLE_BORDERS_INNER_H) && !under_pin) {
         eli_col32 light = eli_get_color_u32(ELI_COL_TABLE_BORDER_LIGHT, 1.0f);
         eli_draw_list_add_line(dl, eli_make_vec2(table->work_min_x, row_bottom),
                                eli_make_vec2(table->columns_right_x, row_bottom), light,
@@ -157,10 +174,15 @@ static inline void eli_table__end_row(eli_table *table)
     if (table->channels_split)
         eli_draw_list_channels_set_current(dl, prev_channel);
 
+    if (table->is_pinned && table->current_row == table->freeze_rows - 1) {
+        /* The last pinned row: the body continues in scrolled space below the frozen height. */
+        table->pin_bottom = row_bottom;
+        row_bottom = table->work_min_y + (row_bottom - table->pin_top);
+    }
     table->row_pos_y1 = row_bottom;
     table->row_pos_y2 = row_bottom;
     table->is_inside_row = false;
-    if (row_bottom - table->outer_rect.y > table->outer_rect.h)
+    if (!table->is_scroll_child && row_bottom - table->outer_rect.y > table->outer_rect.h)
         table->outer_rect.h = row_bottom - table->outer_rect.y;
 }
 
@@ -186,6 +208,13 @@ static inline void eli_table_next_row_ex(eli_table_row_flags row_flags, float mi
         eli_table__end_row(table);
 
     table->current_row++;
+    if (table->current_row == 0 && table->is_scroll_child && table->freeze_rows > 0) {
+        /* The frozen rows start at the child's visible top, whatever its scroll. */
+        table->is_pinned = true;
+        table->pin_top = table->work_min_y + table->inner_window->scroll.y;
+        table->pin_bottom = table->pin_top;
+        table->row_pos_y2 = table->pin_top;
+    }
     table->current_column = -1;
     table->row_flags = row_flags;
     table->row_min_height = (min_row_height > 0.0f) ? min_row_height : 0.0f;
@@ -493,8 +522,13 @@ static inline void eli_table__draw_borders(eli_table *table)
     eli_draw_list *dl = &table->inner_window->draw_list;
     float x0 = table->work_min_x;
     float x1 = table->columns_right_x;
-    float y0 = table->outer_rect.y;
+    float y0 = table->is_pinned ? table->pin_top : table->outer_rect.y;
     float y1 = table->row_pos_y2;
+    if (table->is_scroll_child) {   /* the visible part of the scrolling rows */
+        float clip_bottom = eli_table__clip_bottom(table);
+        y0 = table->is_pinned ? y0 : eli_max_f(y0, table->inner_window->clip_rect.y);
+        y1 = eli_min_f(eli_max_f(y1, table->pin_bottom), clip_bottom);
+    }
     eli_col32 strong = eli_get_color_u32(ELI_COL_TABLE_BORDER_STRONG, 1.0f);
 
     if (table->flags & ELI_TABLE_BORDERS_OUTER_H) {
@@ -556,8 +590,10 @@ static inline void eli_table__update_hovered(eli_table *table)
  * @param str_id         Table identifier (hashed for the table id + cell id scope).
  * @param columns_count  Number of columns (>= 1, clamped to ELI_TABLE_MAX_COLUMNS).
  * @param flags          eli_table_flags.
- * @param outer_size     Requested outer size; x <= 0 fills / trims the work area,
- *                       height grows to fit content.
+ * @param outer_size     Requested outer size; x <= 0 fills / trims the work area.
+ *                       Height: grows to fit the rows, or with ELI_TABLE_SCROLL_Y and
+ *                       y > 0, a child window that tall whose rows scroll (the rows
+ *                       frozen by eli_table_setup_scroll_freeze stay pinned at its top).
  * @param inner_width    Reserved for horizontal-scroll inner width (unused today).
  * @return               true if the table body should be emitted (call eli_end_table
  *                       only when this returns true).
@@ -602,6 +638,9 @@ static inline bool eli_begin_table_ex(const char *str_id, int columns_count, eli
     table->cell_padding_x = style->cell_padding.x;
     table->cell_padding_y = style->cell_padding.y;
     table->resized_column = -1;
+    table->is_scroll_child = (flags & ELI_TABLE_SCROLL_Y) != 0 && outer_size.y > 0.0f;
+    table->is_pinned = false;
+    table->pin_top = table->pin_bottom = 0.0f;
 
     for (int i = 0; i < columns_count; i++) {
         table->columns[i].is_setup = false;
@@ -616,6 +655,19 @@ static inline bool eli_begin_table_ex(const char *str_id, int columns_count, eli
                                           : avail.x;
     table->outer_rect = eli_make_rect(pos.x, pos.y, width, 0.0f);
     /* last_outer_height is preserved from the previous frame for geometry queries. */
+    if (table->is_scroll_child) {
+        table->outer_rect.h = outer_size.y;
+        if (!eli_begin_child("##scroll_y", eli_make_vec2(width, outer_size.y), ELI_CHILD_NONE,
+                             ELI_WINDOW_NONE)) {
+            eli_end_child();
+            eli_pop_id();
+            return false;
+        }
+        table->inner_window = ctx->current_window;
+        pos = table->inner_window->cursor_pos;   /* the scrolled content origin */
+        width = eli_get_content_region_avail().x;
+    }
+    eli_window *inner = table->inner_window;
 
     bool pad_outer_x = (flags & ELI_TABLE_PAD_OUTER_X)      ? true
                        : (flags & ELI_TABLE_NO_PAD_OUTER_X) ? false
@@ -627,11 +679,11 @@ static inline bool eli_begin_table_ex(const char *str_id, int columns_count, eli
     table->row_pos_y1 = pos.y;
     table->row_pos_y2 = pos.y;
 
-    table->host_cursor_backup = outer->cursor_pos;
-    table->host_cursor_max_backup = outer->cursor_max_pos;
-    table->host_indent_backup = outer->indent;
+    table->host_cursor_backup = inner->cursor_pos;
+    table->host_cursor_max_backup = inner->cursor_max_pos;
+    table->host_indent_backup = inner->indent;
 
-    eli_draw_list *dl = &outer->draw_list;
+    eli_draw_list *dl = &inner->draw_list;
     eli_draw_list_channels_split(dl, 2);
     eli_draw_list_channels_set_current(dl, 1);
     table->channels_split = true;
@@ -680,11 +732,17 @@ static inline void eli_end_table(void)
         table->channels_split = false;
     }
 
-    float height = table->row_pos_y2 - table->outer_rect.y;
+    /* The rows' height: in a scroll child the content it scrolls over (the pinned rows
+     * count once), else the table's own height. */
+    float rows_end = table->row_pos_y2;
+    if (table->is_pinned && table->current_row < table->freeze_rows)
+        rows_end = table->work_min_y + (rows_end - table->pin_top);   /* only frozen rows */
+    float height = rows_end - table->work_min_y;
     if (height < 0.0f)
         height = 0.0f;
-    table->outer_rect.h = height;
-    table->last_outer_height = height;
+    if (!table->is_scroll_child)
+        table->outer_rect.h = height;
+    table->last_outer_height = table->outer_rect.h;
 
     eli_table__update_hovered(table);
 
@@ -696,8 +754,14 @@ static inline void eli_end_table(void)
     win->cursor_max_pos = table->host_cursor_max_backup;
     win->is_same_line = false;
 
-    eli_item_size(eli_make_vec2(table->outer_rect.w, table->outer_rect.h), -1.0f);
-    eli_item_add(table->id, table->outer_rect, 0);
+    if (table->is_scroll_child) {
+        /* The child's content is the rows; ending it advances the host past the child. */
+        eli_item_size(eli_make_vec2(table->work_max_x - table->work_min_x, height), -1.0f);
+        eli_end_child();
+    } else {
+        eli_item_size(eli_make_vec2(table->outer_rect.w, table->outer_rect.h), -1.0f);
+        eli_item_add(table->id, table->outer_rect, 0);
+    }
 
     eli_pop_id();
     g_eli_table_stack_size--;

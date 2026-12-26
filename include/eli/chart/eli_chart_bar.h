@@ -50,6 +50,32 @@ static inline void eli_chart_bars(const char *label, const double *values, const
     s->slot = g_eli_chart.slot_count++;
 }
 
+/**
+ * Add a bar series with a colour per bar (e.g. by outcome): as eli_chart_bars, but
+ * bar i is filled in colors[i]; a colour with alpha 0, or colors NULL, keeps the
+ * series colour. The legend swatch and the hover use the series colour.
+ *
+ * @param label    Legend label.
+ * @param values   One value per category.
+ * @param err_lo   Lower bounds, or NULL.
+ * @param err_hi   Upper bounds, or NULL.
+ * @param colors   One colour per value, or NULL.
+ * @param count    Number of values.
+ * @param style    Look (colour, flags), or NULL.
+ *
+ * Thread-safe: no  Reentrant: no
+ */
+static inline void eli_chart_bars_colored(const char *label, const double *values,
+                                          const double *err_lo, const double *err_hi,
+                                          const eli_col32 *colors, int count,
+                                          const eli_chart_line_style *style)
+{
+    int before = g_eli_chart.series_count;
+    eli_chart_bars(label, values, err_lo, err_hi, count, style);
+    if (g_eli_chart.series_count > before)   /* recorded (not dropped) */
+        g_eli_chart.series[g_eli_chart.series_count - 1].bar_colors = colors;
+}
+
 /** A filled rect between two category / value positions (any order). */
 static inline void eli_chart__fill_span(eli_draw_list *dl, float cat0, float cat1, float val0,
                                         float val1, eli_col32 col)
@@ -87,7 +113,10 @@ static inline int eli_chart__emit_bars(eli_draw_list *dl, const eli_chart__serie
         if (!isfinite(top))
             continue;
         float center = eli_chart__slot_center(i, s->slot);
-        eli_chart__fill_span(dl, center - half, center + half, base, top, s->color);
+        eli_col32 fill = s->color;
+        if (s->bar_colors != NULL && (s->bar_colors[i] & ELI_COL32_A_MASK) != 0)
+            fill = s->bar_colors[i];
+        eli_chart__fill_span(dl, center - half, center + half, base, top, fill);
         drawn++;
         if (s->lo == NULL)
             continue;

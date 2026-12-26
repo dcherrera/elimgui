@@ -58,6 +58,7 @@ text lines. Inside the item, the plot rect leaves room for the y tick labels
 | `void eli_chart_hline(y, label)` / `eli_chart_vline(x, label)` | Dashed reference line, optional label. |
 | `void eli_chart_set_categories(names, count)` | Name the bar / box categories. |
 | `void eli_chart_bars(label, values, err_lo, err_hi, count, style)` | One bar per category, optional error whisker. |
+| `void eli_chart_bars_colored(label, values, err_lo, err_hi, colors, count, style)` | As `eli_chart_bars`, each bar filled in `colors[i]` (alpha 0 = the series colour). |
 | `void eli_chart_box(label, samples, counts, groups, style)` | Box (or strip) per category. |
 | `void eli_chart_scatter(label, xs, ys, count, style)` | A marker per point. |
 | `void eli_chart_scatter_ex(label, xs, ys, sizes, point_labels, count, style)` | Per-point size (px) and text. |
@@ -136,7 +137,9 @@ the series' legend toggle.
   `ELI_CHART_MAX_CATEGORIES` (256).
 - **Groups.** Bar and box series share each category side by side, in record
   order, inside 80% of its width.
-- **Bars.** Filled in the series colour from 0 (linear) or the axis bottom (log).
+- **Bars.** Filled in the series colour (or, with `eli_chart_bars_colored`, the bar's
+  own colour; the legend swatch and the hover keep the series colour) from 0 (linear)
+  or the axis bottom (log).
   `err_lo` / `err_hi` (both or neither) are absolute bounds drawn as a whisker
   with caps in `ELI_COL_TEXT`. Non-finite values draw nothing.
 - **Boxes.** `samples` holds each category's samples back to back (`counts[i]`

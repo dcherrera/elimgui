@@ -5,8 +5,8 @@
  * @brief Bars and box/strip plots: goldens (grouped bars with error whiskers,
  *        horizontal bars, box, strip), quartiles and whiskers against hand
  *        values, the heapsort, category hover for bars and boxes, the value
- *        axis reaching 0 for bars, numeric labels without names, and zero
- *        allocations at steady state.
+ *        axis reaching 0 for bars, numeric labels without names, a colour per
+ *        bar (eli_chart_bars_colored), and zero allocations at steady state.
  *
  * Goldens: tests/goldens/chart_bars/ (ELI_UPDATE_GOLDENS=1 rewrites).
  *
@@ -31,7 +31,12 @@ static const double k_seeds[24] = { 2.64, 2.65, 2.66, 2.63, 2.67, 2.65,
                                     2.62, 2.63, 2.59, 2.64, 2.68, NAN };
 static const int k_counts[4] = { 6, 6, 6, 6 };
 
-typedef enum { SCENE_BARS, SCENE_HBARS, SCENE_BOX, SCENE_STRIP, SCENE_UNNAMED } scene_kind;
+typedef enum { SCENE_BARS, SCENE_HBARS, SCENE_BOX, SCENE_STRIP, SCENE_UNNAMED, SCENE_COLORED,
+               SCENE_COLORED_NULL } scene_kind;
+
+#define RED  0xff0000ffu   /* ELI_COL32 order: A B G R */
+#define BLUE 0xffff0000u
+static const eli_col32 k_bar_colors[4] = { RED, 0u, BLUE, RED };
 
 static scene_kind g_scene = SCENE_BARS;
 static eli_draw_list *g_dl = NULL;
@@ -58,6 +63,14 @@ static void scene_series(void)
         break;
     case SCENE_UNNAMED:
         eli_chart_bars("v", k_final, NULL, NULL, 4, NULL);
+        break;
+    case SCENE_COLORED:
+        eli_chart_set_categories(k_arms, 4);
+        eli_chart_bars_colored("by outcome", k_final, k_lo, k_hi, k_bar_colors, 4, NULL);
+        break;
+    case SCENE_COLORED_NULL:
+        eli_chart_set_categories(k_arms, 4);
+        eli_chart_bars_colored("by outcome", k_final, k_lo, k_hi, NULL, 4, NULL);
         break;
     }
 }
@@ -219,6 +232,32 @@ ELI_TEST(unnamed_categories_use_indices) {
     test_ui_teardown(ctx);
 }
 
+/** Vertices drawn in `col` since the scene's mark. */
+static int count_col(eli_col32 col)
+{
+    int n = 0;
+    for (uint32_t i = g_mark.vtx; i < g_dl->vtx_count; i++)
+        n += g_dl->vtx[i].col == col;
+    return n;
+}
+
+ELI_TEST(bars_colored_fill_each_bar_in_its_colour) {
+    eli_context *ctx = render_scene(SCENE_COLORED);
+    eli_col32 series = eli_chart_series_color(0);
+    ELI_ASSERT_EQ(count_col(RED), 8);    /* bars 0 and 3: a quad each */
+    ELI_ASSERT_EQ(count_col(BLUE), 4);   /* bar 2 */
+    ELI_ASSERT_GE(count_col(series), 8); /* bar 1 (alpha 0 keeps it) and the legend swatch */
+    test_ui_teardown(ctx);
+}
+
+ELI_TEST(bars_colored_null_colors_is_plain_bars) {
+    eli_context *ctx = render_scene(SCENE_COLORED_NULL);
+    ELI_ASSERT_EQ(count_col(RED), 0);
+    ELI_ASSERT_EQ(count_col(BLUE), 0);
+    ELI_ASSERT_GE(count_col(eli_chart_series_color(0)), 20);   /* 4 bars + the swatch */
+    test_ui_teardown(ctx);
+}
+
 static long g_calls = 0;
 
 static void *count_alloc(size_t sz, void *user)
@@ -237,7 +276,7 @@ static void count_free(void *p, void *user)
 ELI_TEST(steady_state_frames_allocate_nothing) {
     eli_set_allocator_functions(count_alloc, count_free, NULL);
     eli_context *ctx = test_ui_setup();
-    static const scene_kind scenes[] = { SCENE_BARS, SCENE_HBARS, SCENE_BOX, SCENE_STRIP };
+    static const scene_kind scenes[] = { SCENE_BARS, SCENE_HBARS, SCENE_BOX, SCENE_STRIP, SCENE_COLORED };
     for (int k = 0; k < (int)(sizeof(scenes) / sizeof(scenes[0])); k++) {
         g_scene = scenes[k];
         eli_io_add_mouse_pos_event(200.0f, 150.0f);
