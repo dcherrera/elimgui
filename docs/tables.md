@@ -15,6 +15,7 @@ types, the column layout solver, and the lifecycle/feature API).
 - [Lifecycle](#lifecycle)
 - [Column setup](#column-setup)
 - [Rows and cells](#rows-and-cells)
+- [Scrolling and a pinned header](#scrolling-and-a-pinned-header)
 - [Headers and sorting](#headers-and-sorting)
 - [Backgrounds and borders](#backgrounds-and-borders)
 - [Queries](#queries)
@@ -121,6 +122,32 @@ eli_table_next_column(); eli_text("b");
 column is visible this frame (hidden columns return `false`). Entering a cell moves
 the window cursor to the column's content origin and clips subsequent drawing to the
 column; the row grows to the tallest cell.
+
+## Scrolling and a pinned header
+
+With `ELI_TABLE_SCROLL_Y` and an outer height (`eli_begin_table_ex(id, n, flags |
+ELI_TABLE_SCROLL_Y, eli_make_vec2(0, h), 0)`), the rows scroll inside a child window
+`h` tall; the host cursor advances past the child only, and the wheel scrolls the
+rows. Without an outer height `SCROLL_Y` changes nothing: the table grows and scrolls
+with its host window.
+
+`eli_table_setup_scroll_freeze(0, rows)` pins the first `rows` rows (the header row,
+usually 1) at the child's top whatever its scroll. Rows scrolled under them are
+clipped below the pinned rows (content, backgrounds and inner borders), and a click
+on a pinned row reaches it, never the row under it.
+
+```c
+if (eli_begin_table_ex("runs", 3, ELI_TABLE_SCROLL_Y | ELI_TABLE_SORTABLE,
+                       eli_make_vec2(0.0f, 240.0f), 0.0f)) {
+    eli_table_setup_column("Run", 0, 0, 0);
+    eli_table_setup_column("Seed", 0, 0, 0);
+    eli_table_setup_column("State", 0, 0, 0);
+    eli_table_setup_scroll_freeze(0, 1);
+    eli_table_headers_row();
+    /* ... rows ... */
+    eli_end_table();
+}
+```
 
 ## Headers and sorting
 
@@ -244,10 +271,9 @@ void draw_table(void)
 
 ## Limitations
 
-- **Independent table scrolling** (a dedicated scroll child with `SCROLL_X`/
-  `SCROLL_Y` and frozen rows/columns) is simplified: a tall table scrolls with its
-  host window, and `eli_table_setup_scroll_freeze` records the freeze counts but
-  frozen-region pinning is not yet rendered.
+- **Horizontal table scrolling** (`SCROLL_X`) and **frozen columns** are simplified:
+  `SCROLL_X` only switches stretch columns to fixed, and the column count of
+  `eli_table_setup_scroll_freeze` is recorded but not pinned.
 - **Multi-column sort** (`ELI_TABLE_SORT_MULTI`) resolves to a single primary sort
   key; `eli_table_get_sort_specs` always reports one sorted column.
 - **Angled headers** (`eli_table_angled_headers_row` / `ELI_TABLE_COLUMN_ANGLED_HEADER`)

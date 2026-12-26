@@ -296,6 +296,13 @@ typedef struct eli_table {
     int freeze_columns;
     int freeze_rows;
 
+    /* SCROLL_Y with an outer height: the rows scroll in a child window (inner_window) and
+     * the first freeze_rows rows stay pinned at its top (y in screen space). */
+    bool  is_scroll_child;
+    bool  is_pinned;        /* the frozen rows are pinned this frame */
+    float pin_top;          /* the child's visible content top */
+    float pin_bottom;       /* the frozen rows' bottom: body rows clip above it */
+
     /* Backup of host-window layout state restored at end_table. */
     eli_vec2 host_cursor_backup;
     eli_vec2 host_cursor_max_backup;
